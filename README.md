@@ -97,7 +97,7 @@ Shu tekshiruvlar GitHub Actions'da (`.github/workflows/ci.yml`) PostgreSQL bilan
 
 ## API (1-bosqich)
 
-Barcha yo'llar `/api/v1` prefiksi bilan.
+Barcha yo'llar `/api/v1` prefiksi bilan. To'liq hujjat `api-docs` branch'ida: [docs/API.md](https://github.com/krv006/SmaugProject-Backend/blob/api-docs/docs/API.md), [docs/openapi.json](https://github.com/krv006/SmaugProject-Backend/blob/api-docs/docs/openapi.json). Sxema `python -m app.core.export_openapi` bilan yaratiladi.
 
 | Metod | Yo'l | Vazifasi | Rol |
 |---|---|---|---|

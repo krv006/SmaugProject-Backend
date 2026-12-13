@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+SmaugProject backend: BI platforma MVP (FastAPI, sync SQLAlchemy 2.0, Alembic, PostgreSQL, Redis). Hozir 1-bosqich (auth, users/groups, audit, loglar) tayyor. Ma'lumot manbalari, so'rovlar va dashboardlar hali yozilmagan; bosqichlar jadvali `README.md` da. To'liq TZ `main` da emas: `git show origin/api-docs:docs/TZ.md`.
+
+Koddagi izohlar va foydalanuvchiga qaytadigan xabarlar o'zbek tilida yoziladi.
+
+## Buyruqlar
+
+```bash
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env                                      # faqat .env hali bo'lmasa
+docker compose -f deploy/docker-compose.dev.yml up -d     # postgres + redis
+alembic upgrade head
+fastapi dev app/main.py
+
+pytest                                                    # PostgreSQL kerak emas (SQLite xotirada)
+pytest tests/test_auth.py::test_login_rate_limit          # bitta test
+ruff check . && ruff format --check . && mypy app
+alembic revision --autogenerate -m "..."                  # model o'zgargandan keyin
+alembic check                                             # model va migratsiya mosligi
+```
+
+Linux'da shu ishlar `Makefile` orqali ham bajariladi (`make help`): `make install`, `make db-up`, `make migrate`, `make run`, `make check`. Server buyruqlari (`make env/up/update/backup`) `deploy/` compose'i bilan ishlaydi.
+
+CI (`.github/workflows/ci.yml`) shu tekshiruvlarga qo'shimcha PostgreSQL'da `upgrade head` → `check` → `downgrade base` bajaradi. Testlar jadvallarni `create_all` bilan yaratadi, shuning uchun unutilgan migratsiya faqat `alembic check` da bilinadi.
+
+## Arxitektura
+
+Modullar mavzu bo'yicha (`app/auth/`, `app/users/`, `app/audit/`, …): har birida `router.py`, kerak bo'lsa `schemas.py`, `service.py`, `models.py`. Router `app/main.py` dagi `create_app()` da `API_PREFIX` bilan ulanadi.
+
+- **Yangi model:** `app/db/base.py` dagi `Base`, `IdMixin`, `TimestampMixin` dan foydalaning va `app/db/models.py` ga import qiling (Alembic shu yerdan o'qiydi). JSON ustunlar uchun `JSONType`, chunki testlar SQLite'da ishlaydi.
+- **Endpoint'lar `def`, `async def` emas:** manba drayverlari sinxron (TZ talabi). `get_db()` avtomatik `commit` qilmaydi.
+- **Ruxsat:** `app/auth/deps.py` dagi `AdminUser`, `AnalystUser`, `CurrentUser`, `DbSession`. Ma'lumotlar `org_id` bo'yicha cheklanadi; boshqa tashkilot obyekti uchun 404 qaytariladi.
+- **Xatolar:** `HTTPException` o'rniga `AppError` va `ErrorCode` (`app/core/errors.py`). Javob formati: `{"error": {"code", "message", "details"}}`.
+- **Audit:** muhim harakatdan keyin `write_audit(...)` chaqiriladi, u faqat sessiyaga qo'shadi, `commit` chaqiruvchida. Yangi amal `AuditAction` ga qo'shiladi.
+- **Tokenlar:** JWT httpOnly cookie'da (Bearer header ham qabul qilinadi). Bekor qilish `User.token_version` ni oshirish orqali: rol, parol yoki faollik o'zgarsa, oshirishni unutmang.
+- **Loglar:** `app/core/logs.py` (JSON, stdout), `app/core/log_parser.py` (tahlil, sozlamalarsiz ishlaydi). Query string, so'rov tanasi, header va sirlarni logga yozmang. DB engine'da `hide_parameters=True`.
+- **Mijoz IP'si:** faqat `request.client.host`. `X-Real-IP`/`X-Forwarded-For` ni qo'lda o'qimang: login limiti shu IP'ga tayanadi. Proksi ishonchi `FORWARDED_ALLOW_IPS` orqali sozlanadi.
+
+## API hujjati
+
+Hujjatlar `main` da emas, `api-docs` branch'ida: `docs/API.md` va `docs/openapi.json`. Endpoint yoki sxema o'zgarsa, `API.md` ga `### METHOD /yo'l` bo'limini yozing, `python -m app.core.export_openapi` bilan sxemani yangilang va ikkalasini `api-docs` ga commit qiling (`main` ga emas). `tests/test_docs.py` fayl tekshiruvlarini `docs/` bo'lmasa o'tkazib yuboradi.
+
+## Sozlamalar va deploy
+
+Sozlamalar `app/core/config.py` dagi `Settings` da. Yangisini `.env.example` va `deploy/.env.example` ga ham qo'shing. `ENV=production` bo'lsa, standart `SECRET_KEY` yoki `COOKIE_SECURE=false` bilan ilova ishga tushmaydi. `REDIS_URL` bo'sh bo'lsa, login limiti jarayon xotirasida (bir nechta worker'da noto'g'ri sanaydi). Docker fayllari `deploy/` da, build context repo ildizi.
+
+## `.gitignore` tuzog'i
+
+VirtualEnv shablonidagi `bin`, `lib`, `include`, `local`, `scripts` qoidalari istalgan chuqurlikdagi shu nomli papka va fayllarni e'tiborsiz qoldiradi. Masalan, `scripts/` yoki `app/lib/` ichidagi kod commit'ga tushmaydi.

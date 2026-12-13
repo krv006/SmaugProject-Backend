@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
 from app.core.config import settings
-from app.core.errors import register_error_handlers
+from app.core.errors import ErrorResponse, register_error_handlers
 from app.core.logs import log_requests, setup_logging
 from app.health.router import router as health_router
 from app.users.router import router as users_router
@@ -20,6 +20,10 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        responses={
+            422: {"model": ErrorResponse, "description": "So'rov ma'lumotlari noto'g'ri"},
+            "default": {"model": ErrorResponse, "description": "Xato"},
+        },
     )
 
     register_error_handlers(app)

@@ -30,7 +30,11 @@ def _check_redis() -> CheckState:
         return "error"
 
 
-@router.get("/health", response_model=HealthOut)
+@router.get(
+    "/health",
+    response_model=HealthOut,
+    responses={503: {"model": HealthOut, "description": "Biror servis ishlamayapti"}},
+)
 def health(db: DbSession, response: Response) -> HealthOut:
     """Servis holati (DB, Redis). Worker tekshiruvi worker qo'shilganda qo'shiladi."""
     checks: dict[str, CheckState] = {}
