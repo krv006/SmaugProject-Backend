@@ -14,7 +14,46 @@ To'liq texnik topshiriq (TZ) `api-docs` branch'ida: `docs/` papkasi.
 | 3. So'rovlar | SQL muharriri, validator, query builder, grafiklar | ⏳ |
 | 4. Dashboard | Grid, filtrlar, kolleksiya ruxsatlari, eksport | ⏳ |
 
-## Lokal ishga tushirish
+## Makefile (Linux)
+
+Linux'da hamma ishlar `make` orqali bajariladi. To'liq ro'yxat: `make help`.
+
+| Buyruq | Vazifasi |
+|---|---|
+| `make install` | `.venv` yaratish, paketlarni o'rnatish, `.env` nusxalash |
+| `make db-up` / `make db-down` | Lokal PostgreSQL + Redis (Docker) |
+| `make migrate` | Migratsiyalarni bajarish |
+| `make migration m="izoh"` | Yangi migratsiya yaratish |
+| `make run` | API'ni hot reload bilan ishga tushirish |
+| `make check` | lint + mypy + testlar (push'dan oldin) |
+| `make env` | `deploy/.env` yaratish, sirlarni generatsiya qilish |
+| `make up` / `make down` | Production servislarini ishga tushirish / to'xtatish |
+| `make ps` / `make logs s=api` | Holat va loglar |
+| `make health` | `/health` tekshiruvi |
+| `make update` | `git pull` + qayta build + ishga tushirish |
+| `make backup` | Baza (`pg_dump`) va storage zaxirasi `backups/` ga |
+| `make shell` / `make dbshell` | API konteyneri / psql konsoli |
+
+### Lokal (Linux)
+
+```bash
+make install
+make db-up
+make migrate
+make run
+```
+
+### Serverda birinchi marta
+
+```bash
+git clone https://github.com/krv006/SmaugProject-Backend.git && cd SmaugProject-Backend
+make env      # deploy/.env yaratiladi, sirlar generatsiya qilinadi
+nano deploy/.env   # CORS_ORIGINS va boshqalarni tekshiring
+make up
+make health
+```
+
+## Lokal ishga tushirish (Windows)
 
 ```powershell
 # 1. Virtual muhit va paketlar
@@ -39,9 +78,8 @@ Swagger: http://127.0.0.1:8000/docs. Birinchi ochilishda `POST /api/v1/setup` bi
 Docker va deploy uchun kerak bo'ladigan hamma fayllar [`deploy/`](deploy/README.md) papkasida.
 
 ```bash
-cd deploy
-cp .env.example .env   # SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD ni to'ldiring
-docker compose up -d --build
+make env   # yoki: cd deploy && cp .env.example .env va sirlarni qo'lda to'ldiring
+make up    # yoki: cd deploy && docker compose up -d --build
 ```
 
 Migratsiyalar konteyner ishga tushganda avtomatik bajariladi. Batafsil: [deploy/README.md](deploy/README.md).
