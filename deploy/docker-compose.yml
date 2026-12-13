@@ -1,8 +1,9 @@
-# Production / staging.
-# Ishga tushirish (deploy/ papkasida):
-#   cp .env.example .env   # sirlarni to'ldiring
-#   docker compose up -d --build
-# nginx, worker va scheduler keyingi bosqichlarda qo'shiladi.
+# Production / staging: api + postgres + redis + nginx (HTTPS) + certbot.
+# Ishga tushirish (loyiha ildizida):
+#   make env    # deploy/.env yaratadi, DOMAIN va CERTBOT_EMAIL ni tekshiring
+#   make up
+# Birinchi ishga tushishda certbot Let's Encrypt sertifikatini o'zi oladi,
+# nginx uni bir daqiqa ichida sezib HTTPS'ni yoqadi. Qo'lda hech narsa qilinmaydi.
 
 name: smaug
 
@@ -17,14 +18,65 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smaug}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD deploy/.env da berilishi kerak}@postgres:5432/${POSTGRES_DB:-smaug}
       REDIS_URL: redis://redis:6379/0
+      # uvicorn X-Forwarded-For ni faqat nginx konteyneridan qabul qiladi
+      FORWARDED_ALLOW_IPS: 172.28.10.10
     volumes:
       - storage:/srv/storage
+    # Faqat serverning o'zidan (make health); tashqaridan kirish nginx orqali
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    networks:
+      smaug:
+        ipv4_address: 172.28.10.20
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    command: ["/bin/sh", "/etc/nginx/smaug/start.sh"]
+    init: true
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN deploy/.env da berilishi kerak}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx:/etc/nginx/smaug:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    networks:
+      smaug:
+        ipv4_address: 172.28.10.10
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      api:
+        condition: service_started
+
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/certbot/run.sh"]
+    init: true
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN deploy/.env da berilishi kerak}
+      CERTBOT_EMAIL: ${CERTBOT_EMAIL:-}
+      CERTBOT_STAGING: ${CERTBOT_STAGING:-0}
+    volumes:
+      - ./certbot/run.sh:/opt/certbot/run.sh:ro
+      - letsencrypt:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    networks:
+      - smaug
+    depends_on:
+      nginx:
         condition: service_healthy
 
   postgres:
@@ -37,6 +89,8 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     # Tashqi portga ochilmaydi, faqat Docker ichki tarmog'ida
+    networks:
+      - smaug
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -49,13 +103,24 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redisdata:/data
+    networks:
+      - smaug
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+# Doimiy manzillar: nginx -> api upstream'i va FORWARDED_ALLOW_IPS shularga tayanadi
+networks:
+  smaug:
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+
 volumes:
   pgdata:
   redisdata:
   storage:
+  letsencrypt:
+  certbot-www:

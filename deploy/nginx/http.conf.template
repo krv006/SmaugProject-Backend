@@ -1,0 +1,41 @@
+# 80-port: Let's Encrypt tekshiruvi va HTTPS'ga yo'naltirish.
+# ${DOMAIN} ishga tushishda start.sh tomonidan almashtiriladi.
+
+server_tokens off;
+
+upstream smaug_api {
+    server api:8000;
+    keepalive 32;
+}
+
+# Domen bo'lmagan so'rovlar (IP orqali skanerlar) javobsiz yopiladi
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    # Docker healthcheck uchun
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 444;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}

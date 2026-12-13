@@ -48,7 +48,7 @@ make run
 ```bash
 git clone https://github.com/krv006/SmaugProject-Backend.git && cd SmaugProject-Backend
 make env      # deploy/.env yaratiladi, sirlar generatsiya qilinadi
-nano deploy/.env   # CORS_ORIGINS va boshqalarni tekshiring
+nano deploy/.env   # DOMAIN, CERTBOT_EMAIL, CORS_ORIGINS ni tekshiring
 make up
 make health
 ```
@@ -144,6 +144,6 @@ app/
 ├── audit/         # audit log
 └── health/        # /health
 alembic/           # migratsiyalar
-deploy/            # Dockerfile, docker-compose (prod + dev), entrypoint, .env.example
+deploy/            # Dockerfile, docker-compose (prod + dev), nginx, certbot, entrypoint, .env.example
 tests/             # pytest
 ```

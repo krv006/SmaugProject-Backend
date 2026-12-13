@@ -123,8 +123,19 @@ migrate-prod: ## Konteyner ichida migratsiyalarni bajarish
 	$(COMPOSE) exec api alembic upgrade head
 
 .PHONY: health
-health: ## /health endpoint'ini tekshirish
+health: ## /health endpoint'ini tekshirish (to'g'ridan va domen orqali)
 	curl -fsS http://localhost:8000/api/v1/health && echo
+	@domain=$$(grep -E '^DOMAIN=' deploy/.env | cut -d= -f2); \
+	test -z "$$domain" || { curl -fsS "https://$$domain/api/v1/health" && echo; }
+
+.PHONY: nginx-reload
+nginx-reload: ## nginx konfiguratsiyasini tekshirish va qayta yuklash
+	$(COMPOSE) exec nginx nginx -t
+	$(COMPOSE) exec nginx nginx -s reload
+
+.PHONY: ssl
+ssl: ## Sertifikat holati (Let's Encrypt)
+	$(COMPOSE) exec certbot certbot certificates
 
 .PHONY: update
 update: deploy/.env ## Yangilash: git pull + qayta build + ishga tushirish
