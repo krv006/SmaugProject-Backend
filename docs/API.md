@@ -1,4 +1,4 @@
-# SmaugProject API (1–3-bosqich)
+# SmaugProject API (MVP, 1–4-bosqich)
 
 - **Bazaviy manzil:** `http://localhost:8000/api/v1`. Quyidagi barcha yo'llar shu prefiksga nisbatan.
 - **Interaktiv hujjat:** `/docs` (Swagger), `/redoc`.
@@ -30,8 +30,8 @@ Rol, parol o'zgarsa, foydalanuvchi faolsizlantirilsa yoki logout qilsa, uning **
 | Rol | Qiymat | Ruxsatlar |
 |---|---|---|
 | Admin | `admin` | hamma endpoint'lar |
-| Analyst | `analyst` | auth, `/me`, ruxsat berilgan manbalarni ko'rish va ularda so'rov bajarish, saqlangan so'rovlar, fayl yuklash va o'z fayllarini boshqarish, o'z vazifalari |
-| Viewer | `viewer` | auth, `/me`, kolleksiya ruxsati orqali saqlangan so'rovlarni va ularning natijasini ko'rish |
+| Analyst | `analyst` | auth, `/me`, ruxsat berilgan manbalarni ko'rish va ularda so'rov bajarish, saqlangan so'rovlar, fayl yuklash va o'z fayllarini boshqarish, o'z vazifalari, `edit` ruxsatli kolleksiyalarda savol, dashboard va ichki kolleksiya yaratish |
+| Viewer | `viewer` | auth, `/me`, kolleksiya ruxsati orqali saqlangan so'rovlar, dashboardlar va ularning natijasini ko'rish, filtrlash va eksport qilish, qidiruv |
 
 ## Xatolar
 
@@ -502,6 +502,176 @@ Ruxsat: `can_edit`. Javob `204`. So'rovlar logidagi yozuvlar saqlanib qoladi.
 
 Ruxsat: savolni ko'ra oladigan (Viewer ham). Body: `{"execution_id": "uuid", "use_cache": true}` (ikkalasi ixtiyoriy, bo'sh obyekt `{}` yetarli). Javob: `RunResult`; manbaga ruxsati yo'qlarga `sql: null` va xatoda baza matni (`details.detail`) berilmaydi. Xatolar: `/query/run` dagidek, manba o'chirilgan bo'lsa `404`.
 
+### GET /questions/{question_id}/export
+
+Ruxsat: savolni ko'ra oladigan har kim (`/results` bilan bir xil). Query: `format` = `csv` (standart) yoki `xlsx`. Javob: fayl, `Content-Disposition: attachment` (asl nom `filename*` da). Qatorlar manbaning `max_rows` limiti bilan.
+
+- CSV: UTF-8 BOM bilan (Excel kirill va o'zbek harflarini to'g'ri ochadi), vergul ajratgich.
+- XLSX: sana ustunlari Excel sanasi (`DD.MM.YYYY`), sonlar son.
+- `=`, `+`, `-`, `@` bilan boshlanadigan matn formula bo'lib bajarilmaydi: CSV'da oldiga `'` qo'yiladi, XLSX'da matn katak.
+- Har bir eksport audit'ga yoziladi (`question.exported`, format va qatorlar soni bilan).
+
+Xatolar: `/results` dagi kabi; `format` noto'g'ri bo'lsa `422`.
+
+## Kolleksiyalar
+
+So'rovlar va dashboardlar kolleksiyalarda (papkalarda) saqlanadi.
+
+- **Shaxsiy kolleksiya:** har bir foydalanuvchida bitta (nomi foydalanuvchi ismi). Unga va ichidagilarga faqat egasi va Admin kiradi. Nomini o'zgartirib, ko'chirib yoki o'chirib bo'lmaydi, guruh ruxsati berilmaydi.
+- **Umumiy kolleksiya:** Admin guruhlarga `view` (ko'rish) yoki `edit` (savol va dashboard qo'shish, tahrirlash) beradi. Admin hammasida `edit`. Ichki kolleksiya yaratilganda ota kolleksiya ruxsatlari nusxalanadi, keyin ular alohida boshqariladi (avtomatik meros yo'q).
+- Viewer `edit` olsa ham hech narsa yaratmaydi va tahrirlamaydi.
+- Ichma-ich 10 darajagacha.
+
+**Collection**
+
+```json
+{"id": "uuid", "name": "Savdo", "parent_id": null, "is_personal": false, "owner_id": "uuid",
+ "level": "edit", "created_at": "..."}
+```
+
+`level`: joriy foydalanuvchining darajasi (`view` / `edit`).
+
+### GET /collections
+
+Ruxsat: hamma. Foydalanuvchi ko'ra oladigan kolleksiyalar, tekis ro'yxat (daraxt `parent_id` orqali quriladi), o'z shaxsiy kolleksiyasi bilan. Admin boshqalarning shaxsiy kolleksiyalarini ro'yxatda ko'rmaydi, lekin id orqali ochadi. Javob: `Collection[]`.
+
+### POST /collections
+
+Ruxsat: Analyst+. Body: `{"name", "parent_id"}`. `parent_id: null` (yuqori daraja) faqat Admin uchun; aks holda ota kolleksiyaga `edit` kerak. Javob `201`: `Collection`. Xatolar: `403`, `404` (ota kolleksiya), `422` (chuqurlik).
+
+### GET /collections/{collection_id}
+
+Ruxsat: kolleksiyani ko'ra oladigan. Javob: `Collection` + ichidagilar:
+
+```json
+{"...": "Collection",
+ "collections": [{"...": "Collection"}],
+ "questions": [{"id": "uuid", "name": "Oylik savdo", "description": null, "viz_type": "line", "updated_at": "..."}],
+ "dashboards": [{"id": "uuid", "name": "Savdo paneli", "description": null, "updated_at": "..."}]}
+```
+
+### PATCH /collections/{collection_id}
+
+Ruxsat: kolleksiyaga `edit` (Analyst+). Body: `name` va/yoki `parent_id` (ko'chirish; yangi ota kolleksiyaga `edit` kerak, yuqori darajaga faqat Admin). Xatolar: `409` (shaxsiy kolleksiya), `422` (o'z ichiga ko'chirish, shaxsiy va umumiy orasida ko'chirish, chuqurlik).
+
+### DELETE /collections/{collection_id}
+
+Ruxsat: kolleksiyaga `edit` (Analyst+). Faqat bo'sh kolleksiya o'chiriladi. Javob `204`. Xato: `409` (ichida kolleksiya, savol yoki dashboard bor; shaxsiy kolleksiya).
+
+### GET /collections/{collection_id}/permissions
+
+Ruxsat: Admin. Javob: `[{"group_id": "uuid", "group_name": "Savdo bo'limi", "level": "view"}]`. Shaxsiy kolleksiyada `409`.
+
+### PUT /collections/{collection_id}/permissions
+
+Ruxsat: Admin. Ro'yxatni to'liq almashtiradi; ro'yxatda yo'q guruh kolleksiyani ko'rmaydi. Ichki kolleksiyalarga tarqalmaydi. Body: `{"permissions": [{"group_id": "uuid", "level": "edit"}]}`. Javob: yangilangan ro'yxat. Xatolar: `409` (shaxsiy), `422` (guruh topilmadi yoki takrorlangan).
+
+## Dashboardlar
+
+Dashboard kolleksiyada turadi va ruxsat faqat shu kolleksiyadan olinadi: `view` bilan ko'riladi va filtrlanadi, `edit` bilan (Analyst+) tahrirlanadi. **Dashboardni ko'ra olgan foydalanuvchi uning kartalari natijasini ham ko'radi**, hatto savolning o'z kolleksiyasiga yoki manbaga ruxsati bo'lmasa ham: Viewer ma'lumotni shu yo'l bilan ko'radi. Shuning uchun kartaga savol qo'shayotgan muharrir o'sha savolni ko'ra olishi tekshiriladi.
+
+**Global filtrlar** (`filters`):
+
+```json
+[{"id": "sana", "name": "Sana", "type": "date",
+  "default": {"op": "last_months", "value": 12}},
+ {"id": "hudud", "name": "Hudud", "type": "category", "default": null}]
+```
+
+| `type` | Operatorlar (`op`) | `value` | Ulanadigan ustun turi |
+|---|---|---|---|
+| `date` | `between`, `last_days`, `last_months`, `this_month`, `this_year` | `["2024-01-01", "2024-12-31"]`, `30`, `null` | `date`, `datetime` |
+| `category` | `eq`, `in` | `"Toshkent"`, `["Toshkent", "Samarqand"]` | `string`, `category`, `id`, `boolean` |
+| `number` | `between`, `gte`, `lte`, `eq` | `[100, 500]`, `100` | `number` |
+
+`id`: `a-z`, `0-9`, `_`, `-`, 40 belgigacha, dashboard ichida noyob. Ko'pi bilan 20 ta filtr.
+
+**Filtrni kartaga ulash:** kartaning `filter_mappings` maydoni `{filter_id: ustun nomi}`. Filtr faqat ulangan kartalarga ta'sir qiladi.
+
+- Builder savol: manba jadval ustunlari (agregatsiya va guruhlashdan oldin qo'llanadi). Masalan, "oylar bo'yicha savdo" savolini `sana` filtri `ordered_at` ustuni orqali filtrlaydi.
+- SQL savol: natija ustunlari (savol natijasi kamida bir marta ochilgan bo'lishi kerak, aks holda `422`).
+
+**Filtr holati URL'da:** frontend tanlangan qiymatlarni URL'da saqlaydi va har bir karta so'roviga yuboradi; shuning uchun havola boshqa foydalanuvchida ham bir xil natija beradi.
+
+**Karta** (`cards[]`):
+
+| Maydon | Izoh |
+|---|---|
+| `id` | mavjud karta; yangi karta uchun `null` |
+| `card_type` | `viz` (savol) yoki `text` (markdown) |
+| `question_id` | faqat `viz` |
+| `text` | faqat `text`, 10 000 belgigacha |
+| `layout` | `{"x": 0–11, "y": 0+, "w": 1–12, "h": 1–100}`, `x + w ≤ 12` (react-grid-layout) |
+| `filter_mappings` | faqat `viz`, `{filter_id: ustun nomi}` |
+
+Ko'pi bilan 50 ta karta.
+
+**Dashboard**
+
+```json
+{"id": "uuid", "name": "Savdo paneli", "description": null, "collection_id": "uuid", "refresh_interval": 5,
+ "created_by": "uuid", "created_at": "...", "updated_at": "...", "can_edit": true,
+ "filters": [{"id": "sana", "name": "Sana", "type": "date", "default": null}],
+ "cards": [{"id": "uuid", "card_type": "viz", "question_id": "uuid",
+            "question": {"id": "uuid", "name": "Oylik savdo", "description": null, "viz_type": "line",
+                         "viz_settings": {}, "result_columns": [{"name": "ordered_at", "type": "date"}]},
+            "text": null, "layout": {"x": 0, "y": 0, "w": 6, "h": 4}, "filter_mappings": {"sana": "ordered_at"}}]}
+```
+
+`refresh_interval`: avto-yangilanish, daqiqa: `0` (o'chirilgan), `1`, `5`, `15`, `60`. Kartadagi `question` savolning SQL'i va `query_spec`'isiz keladi; savol o'chirilgan bo'lsa `question_id` va `question` `null`.
+
+### GET /dashboards
+
+Ruxsat: hamma. Ko'ra oladigan dashboardlar, nomi bo'yicha. Query: `search` (nomida bor), `collection_id`. Javob: kartalar va filtrlarsiz qisqa ko'rinish.
+
+### POST /dashboards
+
+Ruxsat: Analyst+. Body: `name`, `description`, `collection_id` (`null`: shaxsiy kolleksiya; aks holda `edit` kerak), `filters`, `refresh_interval`, `cards` (`id` siz). Javob `201`: `Dashboard`. Xatolar: `403`, `404` (kolleksiya yoki savol), `422` (karta, filtr yoki ulanish noto'g'ri; `details` da `card` - kartaning tartib raqami, `column`, `available`).
+
+### GET /dashboards/{dashboard_id}
+
+Ruxsat: kolleksiyani ko'ra oladigan. Javob: `Dashboard`.
+
+### PATCH /dashboards/{dashboard_id}
+
+Ruxsat: kolleksiyaga `edit` (Analyst+). Faqat berilgan maydonlar o'zgaradi. `cards` berilsa, ro'yxat **to'liq almashtiriladi**: `id` si bor kartalar yangilanadi, yo'qlari yaratiladi, ro'yxatda yo'q kartalar o'chiriladi (grid muharriri butun layoutni bitta so'rovda saqlaydi). Faqat `filters` berilsa, o'chirilgan filtrlarning kartalardagi ulanishlari avtomatik olib tashlanadi. `collection_id` o'zgarsa, yangi kolleksiyaga `edit` kerak. Javob: `Dashboard`.
+
+### DELETE /dashboards/{dashboard_id}
+
+Ruxsat: kolleksiyaga `edit` (Analyst+). Javob `204`.
+
+### POST /dashboards/{dashboard_id}/cards/{card_id}/results
+
+Ruxsat: dashboardni ko'ra oladigan (Viewer ham). Har bir karta alohida va parallel so'raladi: xato bo'lsa faqat o'sha karta xato ko'rsatadi.
+
+```json
+{"filters": {"sana": {"op": "between", "value": ["2024-01-01", "2024-12-31"]}, "hudud": null},
+ "execution_id": "uuid", "use_cache": true}
+```
+
+`filters` da berilmagan filtr uchun uning `default` qiymati ishlatiladi, `null` esa filtrni o'chiradi. Javob: `/query/run` natijasi (`RunOut`); `sql` manbaga ruxsati yo'qlarga `null`. Natija savolning `cache_ttl` i bilan keshlanadi, bajarish `query_executions` ga yoziladi; to'xtatish `POST /query/{execution_id}/cancel`. Xatolar: `404` (karta, savol o'chirilgan, manba yo'q), `422` (dashboardda yo'q filtr, filtr turiga mos kelmaydigan operator yoki qiymat), `400 QUERY_TIMEOUT` / `QUERY_FAILED`.
+
+### GET /dashboards/{dashboard_id}/cards/{card_id}/export
+
+Ruxsat: dashboardni ko'ra oladigan. Karta natijasini joriy filtrlar bilan yuklab olish. Query: `format` (`csv` / `xlsx`), `filters` - `/results` dagi `filters` obyekti JSON matn sifatida (URL-encode qilinadi). Fayl formati va audit `GET /questions/{question_id}/export` dagi kabi. Xato: `422` (`filters` JSON noto'g'ri).
+
+### GET /dashboards/{dashboard_id}/filters/{filter_id}/values
+
+Ruxsat: dashboardni ko'ra oladigan. Kategoriya filtri dropdown'i uchun: shu filtr ulangan jadval ustunlarining keshlangan qiymatlari birlashmasi, 1000 tagacha. Javob: `{"filter_id": "hudud", "values": ["Samarqand", "Toshkent"]}`; qiymatlar keshlanmagan bo'lsa (1000 dan ko'p, hali skanerlanmagan yoki faqat SQL savollarga ulangan) `values: null`, frontend erkin matn maydonini ko'rsatadi. Xato: `404` (filtr yo'q).
+
+## Qidiruv
+
+### GET /search
+
+Ruxsat: hamma. Query: `q` (1–200 belgi, nomida bor, katta-kichik harf farqsiz), `limit` (1–100, standart 50). Faqat foydalanuvchi ko'ra oladigan savol, dashboard va kolleksiyalar; avval nomi `q` bilan boshlanadiganlar.
+
+```json
+[{"type": "dashboard", "id": "uuid", "name": "Savdo paneli", "description": null,
+  "collection_id": "uuid", "updated_at": "..."}]
+```
+
+`type`: `question`, `dashboard`, `collection` (kolleksiya uchun `collection_id` - ota kolleksiya).
+
 ## Background vazifalar
 
 Uzoq jarayonlar (sinxronizatsiya, skanerlash, import) `202` va `job_id` qaytaradi, natija shu endpoint orqali so'raladi.
@@ -528,12 +698,12 @@ Ruxsat: Admin. Yozuvlar yangisidan eskisiga qarab keladi.
 |---|---|
 | `user_id` | amalni bajargan foydalanuvchi |
 | `action` | quyidagi ro'yxatdan |
-| `entity_type` | `organization`, `user`, `group`, `data_source`, `file`, `question` |
+| `entity_type` | `organization`, `user`, `group`, `data_source`, `file`, `question`, `collection`, `dashboard` |
 | `date_from`, `date_to` | ISO 8601, chegaralar kiradi; zonasiz bo'lsa UTC |
 | `limit` | 1–200, standart 50 |
 | `offset` | standart 0 |
 
-`action`: `auth.login_success`, `auth.login_failed`, `auth.logout`, `system.setup_completed`, `user.created`, `user.updated`, `user.role_changed`, `user.password_reset`, `user.deactivated`, `group.created`, `group.updated`, `group.deleted`, `group.member_added`, `group.member_removed`, `datasource.created`, `datasource.updated`, `datasource.deleted`, `datasource.permissions_changed`, `datasource.sync_requested`, `file.uploaded`, `file.import_requested`, `file.replaced`, `file.appended`, `file.deleted`, `question.created`, `question.updated`, `question.deleted`.
+`action`: `auth.login_success`, `auth.login_failed`, `auth.logout`, `system.setup_completed`, `user.created`, `user.updated`, `user.role_changed`, `user.password_reset`, `user.deactivated`, `group.created`, `group.updated`, `group.deleted`, `group.member_added`, `group.member_removed`, `datasource.created`, `datasource.updated`, `datasource.deleted`, `datasource.permissions_changed`, `datasource.sync_requested`, `file.uploaded`, `file.import_requested`, `file.replaced`, `file.appended`, `file.deleted`, `question.created`, `question.updated`, `question.deleted`, `question.exported`, `collection.created`, `collection.updated`, `collection.deleted`, `collection.permissions_changed`, `dashboard.created`, `dashboard.updated`, `dashboard.deleted`.
 
 ```json
 {"items": [{"id": "uuid", "created_at": "2026-12-13T10:00:00Z", "user_id": "uuid", "user_email": "admin@company.uz",
