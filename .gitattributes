@@ -1,0 +1,4 @@
+# Shell skriptlar va Docker fayllari doim LF bilan (aks holda Linux konteynerda ishlamaydi)
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
