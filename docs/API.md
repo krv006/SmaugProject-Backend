@@ -1,4 +1,4 @@
-# SmaugProject API (1–2-bosqich)
+# SmaugProject API (1–3-bosqich)
 
 - **Bazaviy manzil:** `http://localhost:8000/api/v1`. Quyidagi barcha yo'llar shu prefiksga nisbatan.
 - **Interaktiv hujjat:** `/docs` (Swagger), `/redoc`.
@@ -30,8 +30,8 @@ Rol, parol o'zgarsa, foydalanuvchi faolsizlantirilsa yoki logout qilsa, uning **
 | Rol | Qiymat | Ruxsatlar |
 |---|---|---|
 | Admin | `admin` | hamma endpoint'lar |
-| Analyst | `analyst` | auth, `/me`, ruxsat berilgan manbalarni ko'rish, fayl yuklash va o'z fayllarini boshqarish, o'z vazifalari |
-| Viewer | `viewer` | auth, `/me`, `/columns/{column_id}/values` |
+| Analyst | `analyst` | auth, `/me`, ruxsat berilgan manbalarni ko'rish va ularda so'rov bajarish, saqlangan so'rovlar, fayl yuklash va o'z fayllarini boshqarish, o'z vazifalari |
+| Viewer | `viewer` | auth, `/me`, kolleksiya ruxsati orqali saqlangan so'rovlarni va ularning natijasini ko'rish |
 
 ## Xatolar
 
@@ -43,12 +43,13 @@ Rol, parol o'zgarsa, foydalanuvchi faolsizlantirilsa yoki logout qilsa, uning **
 | HTTP | `code` | Qachon |
 |---|---|---|
 | 400 | `CONNECTION_FAILED` | manbaga ulanib bo'lmadi; `details.reason` ga qarang |
-| 400 | `QUERY_TIMEOUT`, `QUERY_FAILED` | manbada so'rov (preview) bajarilmadi |
+| 400 | `QUERY_NOT_ALLOWED` | SQL faqat o'qish qoidasiga mos emas (`SELECT` emas, bir nechta buyruq, taqiqlangan funksiya) |
+| 400 | `QUERY_TIMEOUT`, `QUERY_FAILED` | manbada so'rov bajarilmadi: vaqt tugadi, baza xatosi yoki to'xtatildi |
 | 401 | `AUTH_INVALID` | token yo'q, yaroqsiz yoki bekor qilingan; email yoki parol noto'g'ri |
 | 403 | `FORBIDDEN` | rol yoki manba ruxsati yetarli emas; boshqa foydalanuvchining faylini o'zgartirish; setup takroran chaqirildi |
 | 404 | `NOT_FOUND` | obyekt yoki yo'l topilmadi |
 | 405 | `VALIDATION_ERROR` | metod qo'llab-quvvatlanmaydi |
-| 409 | `CONFLICT` | takroriy email/nom, oxirgi Admin, o'zini o'chirish, fayl allaqachon import qilingan |
+| 409 | `CONFLICT` | takroriy email/nom, oxirgi Admin, o'zini o'chirish, fayl allaqachon import qilingan, `execution_id` band, so'rov allaqachon tugagan |
 | 413 | `FILE_TOO_LARGE` | fayl `FILE_MAX_MB` dan katta |
 | 422 | `FILE_PARSE_ERROR` | fayl turi qabul qilinmaydi, mazmuni kengaytmaga mos emas, makrosli yoki o'qib bo'lmadi |
 | 422 | `VALIDATION_ERROR` | maydonlar noto'g'ri; `details.errors` ga qarang |
@@ -182,7 +183,7 @@ Javob `204`. Xato: `404` (guruh yoki a'zolik).
 
 Admin PostgreSQL 12+, MySQL 8 / MariaDB 10.5+ yoki MSSQL 2016+ bazasini ulaydi. Tizim sxemani o'qiydi, ma'lumotni nusxalamaydi. Ulanishning o'zida ham yozish bloklanadi (PostgreSQL va MySQL'da sessiya read-only), lekin asosiy himoya mijoz bazasidagi read-only foydalanuvchi.
 
-**Kirish darajasi** (`access_level`): Admin hamma manbada `sql`. Analyst guruhlari orqali berilgan eng yuqori daraja (`none` / `query_builder` / `sql`); ichki "Yuklangan fayllar" manbasida doim `sql`. Viewer manbalarga kirmaydi (`403`), faqat `GET /columns/{column_id}/values` ishlaydi.
+**Kirish darajasi** (`access_level`): Admin hamma manbada `sql`. Analyst guruhlari orqali berilgan eng yuqori daraja (`none` / `query_builder` / `sql`); ichki "Yuklangan fayllar" manbasida doim `sql`. Viewer manbalarga kirmaydi (`403`). So'rov uchun: query builder `query_builder`, SQL muharriri `sql` darajasini talab qiladi.
 
 **Ulanish maydonlari** (`POST /data-sources`, `POST /data-sources/test`):
 
@@ -286,7 +287,7 @@ Qiymatlar JSON'ga o'giriladi: sanalar ISO 8601, `Decimal` son, binar `"<binary N
 
 ### GET /columns/{column_id}/values
 
-Ruxsat: hamma rol (dashboard filtrlari uchun). Javob: `{"column_id": "uuid", "values": ["Samarqand", "Toshkent"]}`. Matn va mantiqiy ustunlarda birinchi 1000 ta noyob qiymat, kuniga bir marta yangilanadi. 1000 dan ko'p yoki hali skanerlanmagan bo'lsa `values: null`.
+Ruxsat: Analyst+, manbada `query_builder` va yuqori (3-bosqichda o'zgardi: avval hamma rolga ochiq edi va istalgan ustun qiymatini o'qish mumkin edi). Viewer uchun dashboard filtri qiymatlari 4-bosqichda dashboard orqali beriladi. Javob: `{"column_id": "uuid", "values": ["Samarqand", "Toshkent"]}`. Matn va mantiqiy ustunlarda birinchi 1000 ta noyob qiymat, kuniga bir marta yangilanadi. 1000 dan ko'p yoki hali skanerlanmagan bo'lsa `values: null`.
 
 ## Fayllar
 
@@ -366,6 +367,141 @@ Ruxsat: fayl egasi yoki Admin. `replace` kabi, lekin qatorlar jadval oxiriga qo'
 
 Ruxsat: fayl egasi yoki Admin. Jadval metadata'si, asl fayl va DuckDB fayli o'chiriladi. Javob `204`. Import ketayotgan bo'lsa `409`.
 
+## So'rovlar
+
+Ikki rejim bor: **query builder** (`mode: "builder"`, `query_spec` JSON'i) va **SQL muharriri** (`mode: "sql"`). Ikkalasi ham manbaning o'zida (fayllar uchun DuckDB'da) bajariladi va logga yoziladi.
+
+**SQL qoidalari.** Faqat bitta `SELECT` yoki `WITH ... SELECT` (`UNION`, `INTERSECT`, `EXCEPT` mumkin). Yozuvchi buyruqlar, `SELECT ... INTO`, `FOR UPDATE`, fayl o'qiydigan, boshqa serverga ulanadigan, sessiyani o'zgartiradigan va matndagi SQL'ni bajaradigan funksiyalar `400 QUERY_NOT_ALLOWED`. Bazaga matningiz emas, tekshirilgan daraxtdan qayta yig'ilgan SQL yuboriladi: izohlar tashlanadi, yozilish ko'rinishi biroz o'zgarishi mumkin (javobdagi `sql` shu). Fayllar manbasida jadval nomi `jadval` yoki `files.jadval` ko'rinishida yoziladi, fayllarni bir-biriga `JOIN` qilish mumkin.
+
+**Limitlar.** Natija manbaning `options.max_rows` qiymati bilan cheklanadi (standart 10 000, eng ko'pi 100 000); kesilsa `truncated: true`. Vaqt `options.timeout_seconds` (standart 60, eng ko'pi 300).
+
+**Kesh.** Bir xil manbadagi bir xil SQL natijasi 10 daqiqa (`QUERY_CACHE_TTL`) saqlanadi: `cached: true`. Yangilash tugmasi `use_cache: false` yuborsin. Manba sozlamasi o'zgarsa yoki fayl yangilansa, kesh eskiradi.
+
+**Vaqt zonasi.** `this_month`, `last_days` kabi filtrlar "bugun"ni `TIMEZONE` (standart `Asia/Tashkent`) bo'yicha oladi. Zonali (`timestamptz`) ustunni sana qadami bilan guruhlash manba bazasining o'z zonasida hisoblanadi.
+
+**Natija** (`RunResult`)
+
+```json
+{"execution_id": "uuid",
+ "columns": [{"name": "ordered_at", "type": "date"}, {"name": "sum_amount", "type": "number"}],
+ "rows": [["2024-01-01", 1250000], ["2024-02-01", 980000]],
+ "row_count": 2, "truncated": false, "duration_ms": 38, "cached": false,
+ "sql": "SELECT ...", "suggested_viz": "line"}
+```
+
+`type`: `semantic_type` qiymatlari. SQL rejimida tur qiymatlardan aniqlanadi (ustun butunlay `null` bo'lsa `other`). `suggested_viz`: `kpi` / `line` / `bar` / `table`.
+
+**QuerySpec**
+
+```json
+{"source": {"table_id": "uuid"},
+ "filters": [
+   {"column": "ordered_at", "op": "last_months", "value": 12},
+   {"any_of": [{"column": "city", "op": "eq", "value": "Toshkent"},
+               {"column": "city", "op": "is_null"}]}],
+ "group_by": [{"column": "ordered_at", "step": "month"}],
+ "aggregations": [{"func": "sum", "column": "amount"}],
+ "order_by": [{"by": "ordered_at", "direction": "asc"}],
+ "limit": 1000}
+```
+
+| Maydon | Qoida |
+|---|---|
+| `source` | `table_id` yoki `question_id` (saqlangan so'rov, shu manbadan, zanjir 3 tagacha). SQL savol bir marta bajarilgan bo'lishi kerak (ustunlari shunda ma'lum bo'ladi) |
+| `columns` | agregatsiyasiz so'rovda ko'rsatiladigan ustunlar; berilmasa hammasi |
+| `filters` | 20 tagacha, o'zaro `AND`; `any_of` bir darajali `OR` |
+| `group_by` | 2 tagacha; `step` faqat sana ustunida: `day`, `week` (dushanbadan), `month`, `quarter`, `year` |
+| `aggregations` | 10 tagacha: `count` (ustunsiz ham), `count_distinct`, `sum`, `avg`, `min`, `max`, `median` (faqat PostgreSQL va fayllar) |
+| `order_by` | 5 tagacha; `by` natijadagi ustun nomi: guruh ustuni o'z nomi bilan, agregat `{func}_{column}` (masalan `sum_amount`) yoki `count` |
+| `limit` | 1–10 000; berilmasa manba limiti |
+
+**Filtr amallari** (`op`):
+
+| Ustun turi | Amallar |
+|---|---|
+| `number`, `id` | `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `between` (`[a, b]`), `in` (ro'yxat) |
+| `string`, `category` | `eq`, `ne`, `in`, `contains`, `starts_with` (oxirgi ikkisi katta-kichik harfga befarq) |
+| `date`, `datetime` | `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `between`, `last_days` (N), `last_months` (N), `this_month`, `this_year` |
+| `boolean` | `eq`, `ne` |
+| hamma tur | `is_null`, `not_null` |
+
+Sana `YYYY-MM-DD` yoki `YYYY-MM-DDTHH:MM:SS`. `datetime` ustunida vaqtsiz sana butun kunni bildiradi. `last_days: 7` bugun bilan birga 7 kun; `last_months: 12` joriy oy bilan birga 12 ta kalendar oy. Qiymatlar SQL'ga parametr sifatida bog'lanadi.
+
+### POST /query/run
+
+Ruxsat: Analyst+. `mode: "sql"` uchun manbada `sql`, `builder` uchun `query_builder` darajasi.
+
+```json
+{"data_source_id": "uuid", "mode": "sql", "sql": "SELECT city, count(*) FROM customers GROUP BY 1",
+ "execution_id": "uuid", "use_cache": true}
+```
+
+`builder` rejimida `sql` o'rniga `query_spec`. `execution_id` ixtiyoriy: frontend uni o'zi yaratib yuborsa, javob kelishidan oldin `POST /query/{execution_id}/cancel` bilan to'xtata oladi. Javob `200`: `RunResult`. Xatolar: `400 QUERY_NOT_ALLOWED` / `QUERY_TIMEOUT` / `QUERY_FAILED` (`details.reason`: `timeout`, `cancelled`, `failed`; `details.detail` baza xabari), `403`, `404`, `409` (`execution_id` band), `422` (`query_spec` noto'g'ri).
+
+### POST /query/compile
+
+Ruxsat: Analyst+ (`query_builder`). "SQL'ni ko'rish" tugmasi uchun: so'rov bajarilmaydi. Body: `{"data_source_id": "uuid", "query_spec": {...}}`. Javob: `{"sql": "SELECT ..."}`.
+
+### POST /query/{execution_id}/cancel
+
+Ruxsat: so'rovni boshlagan foydalanuvchi yoki Admin; boshqalarga `404`. Bajarilayotgan so'rov manbada to'xtatiladi; `/query/run` so'rovi `400 QUERY_FAILED` (`details.reason: "cancelled"`) bilan qaytadi. Javob `202`: `{"execution_id": "uuid", "status": "cancel_requested"}`. Tugagan so'rov uchun `409`. Bir nechta API worker bo'lsa, `REDIS_URL` sozlangan bo'lishi shart.
+
+### GET /query/history
+
+Ruxsat: Analyst+. O'zining oxirgi so'rovlari, yangisidan eskisiga. Query: `limit` 1–100 (standart 100).
+
+```json
+[{"id": "uuid", "data_source_id": "uuid", "question_id": null, "mode": "sql", "sql_text": "SELECT ...",
+  "query_spec": null, "status": "success", "duration_ms": 38, "row_count": 2, "error": null,
+  "started_at": "2026-12-13T10:00:00Z"}]
+```
+
+`status`: `running`, `success`, `failed`, `cancelled`, `timeout`. Saqlangan so'rov manba ruxsatisiz (kolleksiya orqali) bajarilgan bo'lsa, `sql_text` va `query_spec` `null`.
+
+## Saqlangan so'rovlar (questions)
+
+So'rov + vizualizatsiya sozlamasi. Grafikni frontend chizadi: backend `viz_type`, `viz_settings` va natija qatorlarini beradi.
+
+**Kim ko'radi:** Admin; savol turgan kolleksiyaga `view` / `edit` ruxsati bor guruh a'zosi (manbaga ruxsatsiz ham, lekin SQL va `query_spec` ko'rinmaydi); yoki egasi, manbaga kirishi saqlangan bo'lsa. Ko'ra olmaydiganga `404`. **Kim o'zgartiradi:** Admin, egasi yoki kolleksiyada `edit` ruxsati bor Analyst; `can_edit` maydoniga qarang. So'rovning o'zini o'zgartirish uchun manba ruxsati ham kerak.
+
+Kolleksiyalarni boshqarish API'si 4-bosqichda qo'shiladi: hozircha `collection_id` berish uchun kolleksiya bazada bo'lishi kerak, shuning uchun amalda savolni egasi va Admin ko'radi.
+
+**Question**
+
+```json
+{"id": "uuid", "name": "Oylar bo'yicha savdo", "description": null, "collection_id": null,
+ "data_source_id": "uuid", "mode": "builder", "sql": null, "query_spec": {"...": "QuerySpec"},
+ "viz_type": "line", "viz_settings": {"x": "ordered_at", "y": ["sum_amount"]}, "cache_ttl": null,
+ "result_columns": [{"name": "ordered_at", "type": "date"}, {"name": "sum_amount", "type": "number"}],
+ "created_by": "uuid", "created_at": "...", "updated_at": "...", "can_edit": true}
+```
+
+`viz_type`: `table`, `kpi`, `bar`, `stacked_bar`, `line`, `area`, `pie`, `pivot`. `viz_settings`: frontend ixtiyoriy saqlaydigan JSON (20 KB gacha), backend talqin qilmaydi. `cache_ttl`: soniya, `null` standart, `0` keshsiz. `data_source_id: null`: manba o'chirilgan.
+
+### GET /questions
+
+Ruxsat: hamma rol; faqat ko'ra oladiganlari qaytadi, nomi bo'yicha tartiblangan. Query: `search` (nomdan qidiradi). Javob: `Question[]`.
+
+### POST /questions
+
+Ruxsat: Analyst+. Body: `name` (1–200), `data_source_id`, `mode`, `sql` yoki `query_spec`; ixtiyoriy `description`, `collection_id` (`edit` ruxsati kerak), `viz_type`, `viz_settings`, `cache_ttl` (0–86 400). So'rov saqlashdan oldin tekshiriladi. Javob `201`: `Question`. Xatolar: `400 QUERY_NOT_ALLOWED`, `403`, `404`, `422`.
+
+### GET /questions/{question_id}
+
+Ruxsat: savolni ko'ra oladigan. Javob: `Question`.
+
+### PATCH /questions/{question_id}
+
+Ruxsat: `can_edit`. Faqat berilgan maydonlar o'zgaradi (`description`, `collection_id`, `cache_ttl` ga `null` berish mumkin). So'rovni o'zgartirish uchun `sql` yoki `query_spec` (rejim almashsa `mode` ham) yuboriladi. Manba o'zgartirilmaydi. Javob: `Question`.
+
+### DELETE /questions/{question_id}
+
+Ruxsat: `can_edit`. Javob `204`. So'rovlar logidagi yozuvlar saqlanib qoladi.
+
+### POST /questions/{question_id}/results
+
+Ruxsat: savolni ko'ra oladigan (Viewer ham). Body: `{"execution_id": "uuid", "use_cache": true}` (ikkalasi ixtiyoriy, bo'sh obyekt `{}` yetarli). Javob: `RunResult`; manbaga ruxsati yo'qlarga `sql: null` va xatoda baza matni (`details.detail`) berilmaydi. Xatolar: `/query/run` dagidek, manba o'chirilgan bo'lsa `404`.
+
 ## Background vazifalar
 
 Uzoq jarayonlar (sinxronizatsiya, skanerlash, import) `202` va `job_id` qaytaradi, natija shu endpoint orqali so'raladi.
@@ -392,12 +528,12 @@ Ruxsat: Admin. Yozuvlar yangisidan eskisiga qarab keladi.
 |---|---|
 | `user_id` | amalni bajargan foydalanuvchi |
 | `action` | quyidagi ro'yxatdan |
-| `entity_type` | `organization`, `user`, `group`, `data_source`, `file` |
+| `entity_type` | `organization`, `user`, `group`, `data_source`, `file`, `question` |
 | `date_from`, `date_to` | ISO 8601, chegaralar kiradi; zonasiz bo'lsa UTC |
 | `limit` | 1–200, standart 50 |
 | `offset` | standart 0 |
 
-`action`: `auth.login_success`, `auth.login_failed`, `auth.logout`, `system.setup_completed`, `user.created`, `user.updated`, `user.role_changed`, `user.password_reset`, `user.deactivated`, `group.created`, `group.updated`, `group.deleted`, `group.member_added`, `group.member_removed`, `datasource.created`, `datasource.updated`, `datasource.deleted`, `datasource.permissions_changed`, `datasource.sync_requested`, `file.uploaded`, `file.import_requested`, `file.replaced`, `file.appended`, `file.deleted`.
+`action`: `auth.login_success`, `auth.login_failed`, `auth.logout`, `system.setup_completed`, `user.created`, `user.updated`, `user.role_changed`, `user.password_reset`, `user.deactivated`, `group.created`, `group.updated`, `group.deleted`, `group.member_added`, `group.member_removed`, `datasource.created`, `datasource.updated`, `datasource.deleted`, `datasource.permissions_changed`, `datasource.sync_requested`, `file.uploaded`, `file.import_requested`, `file.replaced`, `file.appended`, `file.deleted`, `question.created`, `question.updated`, `question.deleted`.
 
 ```json
 {"items": [{"id": "uuid", "created_at": "2026-12-13T10:00:00Z", "user_id": "uuid", "user_email": "admin@company.uz",

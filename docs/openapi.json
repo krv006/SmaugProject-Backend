@@ -1880,7 +1880,7 @@
           "tables"
         ],
         "summary": "Column Values",
-        "description": "Dashboard filtrlari uchun keshlangan noyob qiymatlar (kuniga bir marta yangilanadi).",
+        "description": "Filtr qiymatlari uchun keshlangan noyob qiymatlar (kuniga bir marta yangilanadi).\n\nManbaga ruxsat talab qilinadi: aks holda istalgan foydalanuvchi istalgan ustun qiymatlarini o'qiy oladi.",
         "operationId": "column_values_api_v1_columns__column_id__values_get",
         "security": [
           {
@@ -2546,6 +2546,610 @@
           }
         }
       }
+    },
+    "/api/v1/query/run": {
+      "post": {
+        "tags": [
+          "query"
+        ],
+        "summary": "Run Query",
+        "description": "SQL (faqat SELECT) yoki builder query_spec'ni bajaradi. SQL uchun manbada `sql` darajasi kerak.",
+        "operationId": "run_query_api_v1_query_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/query/compile": {
+      "post": {
+        "tags": [
+          "query"
+        ],
+        "summary": "Compile Query",
+        "description": "query_spec'dan hosil bo'ladigan SQL (\"SQL'ni ko'rish\" tugmasi). So'rov bajarilmaydi.",
+        "operationId": "compile_query_api_v1_query_compile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/query/{execution_id}/cancel": {
+      "post": {
+        "tags": [
+          "query"
+        ],
+        "summary": "Cancel Query",
+        "description": "Bajarilayotgan so'rovni to'xtatadi. So'rovni boshlagan foydalanuvchi yoki Admin.",
+        "operationId": "cancel_query_api_v1_query__execution_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "execution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Execution Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/query/history": {
+      "get": {
+        "tags": [
+          "query"
+        ],
+        "summary": "Query History",
+        "description": "O'zining oxirgi so'rovlari (eng yangisi birinchi).",
+        "operationId": "query_history_api_v1_query_history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryItem"
+                  },
+                  "title": "Response Query History Api V1 Query History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions": {
+      "get": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "List Questions",
+        "description": "Foydalanuvchi ko'ra oladigan saqlangan so'rovlar (nomi bo'yicha).",
+        "operationId": "list_questions_api_v1_questions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionOut"
+                  },
+                  "title": "Response List Questions Api V1 Questions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Create Question",
+        "operationId": "create_question_api_v1_questions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{question_id}": {
+      "get": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Read Question",
+        "operationId": "read_question_api_v1_questions__question_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Update Question",
+        "operationId": "update_question_api_v1_questions__question_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Delete Question",
+        "operationId": "delete_question_api_v1_questions__question_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{question_id}/results": {
+      "post": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Question Results",
+        "description": "Saqlangan so'rov natijasi (kesh bilan). Viewer manbaga kirishsiz ham, kolleksiya ruxsati orqali.",
+        "operationId": "question_results_api_v1_questions__question_id__results_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2558,6 +3162,45 @@
           "sql"
         ],
         "title": "AccessLevel"
+      },
+      "AggFunc": {
+        "type": "string",
+        "enum": [
+          "count",
+          "count_distinct",
+          "sum",
+          "avg",
+          "min",
+          "max",
+          "median"
+        ],
+        "title": "AggFunc"
+      },
+      "Aggregation": {
+        "properties": {
+          "func": {
+            "$ref": "#/components/schemas/AggFunc"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column",
+            "description": "count uchun bo'sh bo'lishi mumkin"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "func"
+        ],
+        "title": "Aggregation"
       },
       "AuditLogOut": {
         "properties": {
@@ -2727,6 +3370,25 @@
         ],
         "title": "Body_upload_file_api_v1_files_upload_post"
       },
+      "CancelOut": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Execution Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "cancel_requested"
+          }
+        },
+        "type": "object",
+        "required": [
+          "execution_id"
+        ],
+        "title": "CancelOut"
+      },
       "ColumnOut": {
         "properties": {
           "id": {
@@ -2822,6 +3484,60 @@
           "values"
         ],
         "title": "ColumnValuesOut"
+      },
+      "CompileOut": {
+        "properties": {
+          "sql": {
+            "type": "string",
+            "title": "Sql"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "title": "CompileOut"
+      },
+      "CompileRequest": {
+        "properties": {
+          "data_source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Data Source Id"
+          },
+          "query_spec": {
+            "$ref": "#/components/schemas/QuerySpec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_source_id",
+          "query_spec"
+        ],
+        "title": "CompileRequest"
+      },
+      "Condition": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Column"
+          },
+          "op": {
+            "$ref": "#/components/schemas/FilterOp"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column",
+          "op"
+        ],
+        "title": "Condition"
       },
       "ConnectionCheckOut": {
         "properties": {
@@ -3545,6 +4261,17 @@
         "title": "ErrorResponse",
         "description": "Barcha xato javoblarining formati (OpenAPI hujjati va frontend tiplari uchun)."
       },
+      "ExecutionStatus": {
+        "type": "string",
+        "enum": [
+          "running",
+          "success",
+          "failed",
+          "cancelled",
+          "timeout"
+        ],
+        "title": "ExecutionStatus"
+      },
       "FileOut": {
         "properties": {
           "id": {
@@ -3698,6 +4425,63 @@
         ],
         "title": "FileType"
       },
+      "FilterOp": {
+        "type": "string",
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "in",
+          "contains",
+          "starts_with",
+          "is_null",
+          "not_null",
+          "last_days",
+          "last_months",
+          "this_month",
+          "this_year"
+        ],
+        "title": "FilterOp"
+      },
+      "GroupBy": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Column"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month",
+                  "quarter",
+                  "year"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "Faqat sana ustunlari uchun"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column"
+        ],
+        "title": "GroupBy"
+      },
       "GroupCreate": {
         "properties": {
           "name": {
@@ -3834,6 +4618,121 @@
           "checks"
         ],
         "title": "HealthOut"
+      },
+      "HistoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "data_source_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Source Id"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/QueryMode"
+          },
+          "sql_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql Text"
+          },
+          "query_spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query Spec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExecutionStatus"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "data_source_id",
+          "question_id",
+          "mode",
+          "sql_text",
+          "query_spec",
+          "status",
+          "duration_ms",
+          "row_count",
+          "error",
+          "started_at"
+        ],
+        "title": "HistoryItem"
       },
       "ImportAccepted": {
         "properties": {
@@ -4289,6 +5188,52 @@
         "type": "object",
         "title": "MeUpdate"
       },
+      "OrGroup": {
+        "properties": {
+          "any_of": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Any Of"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "any_of"
+        ],
+        "title": "OrGroup",
+        "description": "Bir darajali OR guruhi."
+      },
+      "OrderBy": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "By",
+            "description": "Natijadagi ustun nomi"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Direction",
+            "default": "asc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "by"
+        ],
+        "title": "OrderBy"
+      },
       "PermissionItem": {
         "properties": {
           "group_id": {
@@ -4346,6 +5291,491 @@
         ],
         "title": "PermissionsUpdate"
       },
+      "QueryMode": {
+        "type": "string",
+        "enum": [
+          "builder",
+          "sql"
+        ],
+        "title": "QueryMode"
+      },
+      "QuerySpec": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SpecSource"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns",
+            "description": "Agregatsiyasiz so'rovda ko'rsatiladigan"
+          },
+          "filters": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Condition"
+                },
+                {
+                  "$ref": "#/components/schemas/OrGroup"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Filters",
+            "description": "AND bilan"
+          },
+          "aggregations": {
+            "items": {
+              "$ref": "#/components/schemas/Aggregation"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Aggregations"
+          },
+          "group_by": {
+            "items": {
+              "$ref": "#/components/schemas/GroupBy"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Group By"
+          },
+          "order_by": {
+            "items": {
+              "$ref": "#/components/schemas/OrderBy"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Order By"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "QuerySpec"
+      },
+      "QuestionCreate": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/QueryMode"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql"
+          },
+          "query_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuerySpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "data_source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Data Source Id"
+          },
+          "collection_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Id"
+          },
+          "viz_type": {
+            "$ref": "#/components/schemas/VizType",
+            "default": "table"
+          },
+          "viz_settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Viz Settings"
+          },
+          "cache_ttl": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Ttl",
+            "description": "Soniya; null: standart, 0: keshlanmaydi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "name",
+          "data_source_id"
+        ],
+        "title": "QuestionCreate"
+      },
+      "QuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "collection_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Id"
+          },
+          "data_source_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Source Id",
+            "description": "null: manba o'chirilgan"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/QueryMode"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Manbaga ruxsati yo'qlarga null"
+          },
+          "query_spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query Spec",
+            "description": "Manbaga ruxsati yo'qlarga null"
+          },
+          "viz_type": {
+            "$ref": "#/components/schemas/VizType"
+          },
+          "viz_settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Viz Settings"
+          },
+          "cache_ttl": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Ttl"
+          },
+          "result_columns": {
+            "items": {
+              "$ref": "#/components/schemas/ResultColumn"
+            },
+            "type": "array",
+            "title": "Result Columns"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "collection_id",
+          "data_source_id",
+          "mode",
+          "sql",
+          "query_spec",
+          "viz_type",
+          "viz_settings",
+          "cache_ttl",
+          "result_columns",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "can_edit"
+        ],
+        "title": "QuestionOut"
+      },
+      "QuestionUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "collection_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Id"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql"
+          },
+          "query_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuerySpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viz_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VizType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viz_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viz Settings"
+          },
+          "cache_ttl": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Ttl",
+            "description": "Soniya; null: standart, 0: keshlanmaydi"
+          }
+        },
+        "type": "object",
+        "title": "QuestionUpdate",
+        "description": "Faqat berilgan maydonlar o'zgaradi. So'rovni o'zgartirishda mode + sql yoki query_spec."
+      },
+      "ResultColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SemanticType"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "ResultColumn"
+      },
+      "ResultsRequest": {
+        "properties": {
+          "execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Id"
+          },
+          "use_cache": {
+            "type": "boolean",
+            "title": "Use Cache",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ResultsRequest"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -4354,6 +5784,134 @@
           "viewer"
         ],
         "title": "Role"
+      },
+      "RunOut": {
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Execution Id"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ResultColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "true: natija manbaning max_rows limitida kesildi"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Bajarilgan SQL; manbaga ruxsati yo'qlarga null"
+          },
+          "suggested_viz": {
+            "type": "string",
+            "title": "Suggested Viz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "execution_id",
+          "columns",
+          "rows",
+          "row_count",
+          "truncated",
+          "duration_ms",
+          "cached",
+          "sql",
+          "suggested_viz"
+        ],
+        "title": "RunOut"
+      },
+      "RunRequest": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/QueryMode"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql"
+          },
+          "query_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuerySpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Data Source Id"
+          },
+          "execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Id",
+            "description": "Frontend yaratadi: javob kelmasidan oldin so'rovni to'xtatish uchun"
+          },
+          "use_cache": {
+            "type": "boolean",
+            "title": "Use Cache",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "data_source_id"
+        ],
+        "title": "RunRequest"
       },
       "SchemaOut": {
         "properties": {
@@ -4547,6 +6105,38 @@
           "files"
         ],
         "title": "SourceEngine"
+      },
+      "SpecSource": {
+        "properties": {
+          "table_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Id"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpecSource",
+        "description": "Jadval (yoki yuklangan fayl) yoki saqlangan savol: aynan bittasi."
       },
       "SyncStatus": {
         "type": "string",
@@ -4825,6 +6415,20 @@
         },
         "type": "object",
         "title": "UserUpdate"
+      },
+      "VizType": {
+        "type": "string",
+        "enum": [
+          "table",
+          "kpi",
+          "bar",
+          "stacked_bar",
+          "line",
+          "area",
+          "pie",
+          "pivot"
+        ],
+        "title": "VizType"
       }
     },
     "securitySchemes": {
