@@ -1,22 +1,22 @@
 """Saqlangan so'rovlarga ruxsat.
 
-Ko'rish (natijani olish): Admin; savol turgan kolleksiyaga view/edit ruxsati bor guruh a'zosi; yoki egasi,
+Ko'rish (natijani olish): Admin; savol turgan kolleksiyani ko'ra oladigan foydalanuvchi (guruh ruxsati yoki
+shaxsiy kolleksiya egasi); yoki egasi,
 agar manbaga kirishi hali ham saqlangan bo'lsa. Tahrirlash: Admin, egasi (manba ruxsati bilan) yoki
 kolleksiyaga edit ruxsati bor Analyst.
 """
 
 import uuid
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.collections.models import CollectionLevel, CollectionPermission
+from app.collections.service import CollectionAccess
 from app.core.errors import not_found
 from app.datasources.models import ACCESS_RANK, AccessLevel, DataSource
 from app.datasources.service import access_level
 from app.query.models import QueryMode
 from app.questions.models import Question
-from app.users.models import GroupMember, Role, User
+from app.users.models import Role, User
 
 
 def required_level(mode: QueryMode) -> AccessLevel:
@@ -34,32 +34,20 @@ def has_source_access(db: Session, user: User, ds: DataSource | None, mode: Quer
     return ds is not None and ACCESS_RANK[access_level(db, user, ds)] >= ACCESS_RANK[required_level(mode)]
 
 
-def collection_levels(db: Session, user: User, collection_id: uuid.UUID | None) -> set[CollectionLevel]:
-    if collection_id is None:
-        return set()
-    return set(
-        db.scalars(
-            select(CollectionPermission.level)
-            .join(GroupMember, GroupMember.group_id == CollectionPermission.group_id)
-            .where(CollectionPermission.collection_id == collection_id, GroupMember.user_id == user.id)
-        )
-    )
-
-
-def can_view(db: Session, user: User, question: Question) -> bool:
+def can_view(db: Session, user: User, question: Question, access: CollectionAccess | None = None) -> bool:
     if user.role == Role.ADMIN:
         return True
-    if collection_levels(db, user, question.collection_id):
+    if (access or CollectionAccess(db, user)).can_view(question.collection_id):
         return True
     return question.created_by == user.id and has_source_access(db, user, source_of(db, question), question.mode)
 
 
-def can_edit(db: Session, user: User, question: Question) -> bool:
+def can_edit(db: Session, user: User, question: Question, access: CollectionAccess | None = None) -> bool:
     if user.role == Role.ADMIN:
         return True
     if user.role != Role.ANALYST:
         return False
-    if CollectionLevel.EDIT in collection_levels(db, user, question.collection_id):
+    if (access or CollectionAccess(db, user)).can_edit(question.collection_id):
         return True
     return question.created_by == user.id and has_source_access(db, user, source_of(db, question), question.mode)
 

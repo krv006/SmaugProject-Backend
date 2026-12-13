@@ -3,15 +3,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
+from app.collections.router import router as collections_router
 from app.core.config import settings
 from app.core.errors import ErrorResponse, register_error_handlers
 from app.core.logs import log_requests, setup_logging
+from app.dashboards.router import router as dashboards_router
 from app.datasources.router import router as datasources_router
 from app.files.router import router as files_router
 from app.health.router import router as health_router
 from app.jobs.router import router as jobs_router
 from app.query.router import router as query_router
 from app.questions.router import router as questions_router
+from app.search.router import router as search_router
 from app.users.router import router as users_router
 
 _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
@@ -67,6 +70,9 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router, prefix=settings.API_PREFIX)
     app.include_router(query_router, prefix=settings.API_PREFIX)
     app.include_router(questions_router, prefix=settings.API_PREFIX)
+    app.include_router(collections_router, prefix=settings.API_PREFIX)
+    app.include_router(dashboards_router, prefix=settings.API_PREFIX)
+    app.include_router(search_router, prefix=settings.API_PREFIX)
     return app
 
 

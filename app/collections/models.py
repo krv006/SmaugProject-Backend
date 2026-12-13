@@ -1,7 +1,7 @@
 import uuid
 from enum import StrEnum
 
-from sqlalchemy import Boolean, Enum, ForeignKey, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, Enum, ForeignKey, Index, String, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -16,6 +16,16 @@ class Collection(IdMixin, TimestampMixin, Base):
     """Papka: so'rovlar va dashboardlar shu yerda saqlanadi."""
 
     __tablename__ = "collections"
+    __table_args__ = (
+        # Foydalanuvchida bitta shaxsiy (ildiz) kolleksiya
+        Index(
+            "uq_collections_personal_owner",
+            "owner_id",
+            unique=True,
+            postgresql_where=text("is_personal"),
+            sqlite_where=text("is_personal"),
+        ),
+    )
 
     org_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)

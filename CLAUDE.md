@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-SmaugProject backend: BI platforma MVP (FastAPI, sync SQLAlchemy 2.0, Alembic, PostgreSQL, Redis). 1-bosqich (auth, users/groups, audit, loglar), 2-bosqich (ma'lumot manbalari, fayllar, worker) va 3-bosqich (so'rovlar, saqlangan so'rovlar) tayyor. Dashboardlar va kolleksiya API'si hali yozilmagan; UI alohida jamoada; bosqichlar jadvali `README.md` da. To'liq TZ `main` da emas: `git show origin/api-docs:docs/TZ.md`.
+SmaugProject backend: BI platforma MVP (FastAPI, sync SQLAlchemy 2.0, Alembic, PostgreSQL, Redis). MVP'ning 4 bosqichi ham tayyor: poydevor (auth, users/groups, audit, loglar), ma'lumot (manbalar, fayllar, worker), so'rovlar (SQL muharriri, builder, saqlangan so'rovlar) va dashboard (kolleksiyalar, dashboardlar, eksport, qidiruv). UI alohida jamoada; bosqichlar jadvali `README.md` da. To'liq TZ `main` da emas: `git show origin/api-docs:docs/TZ.md`.
 
 Koddagi izohlar va foydalanuvchiga qaytadigan xabarlar o'zbek tilida yoziladi.
 
@@ -43,6 +43,9 @@ Modullar mavzu bo'yicha (`app/auth/`, `app/users/`, `app/audit/`, …): har biri
 - **Fayllar:** har bir import qilingan jadval alohida DuckDB faylida (`storage/duckdb/{file_id}.duckdb`, jadval nomi `data`), TZ'dagi bitta `files.duckdb` emas: DuckDB'ga yozish paytida boshqa jarayon o'qiy olmaydi. Faqat worker yozadi, API `read_only=True` bilan ochadi; yangilash vaqtinchalik faylni `os.replace` bilan almashtiradi. Testlar `tests/test_datasources.py` da tashqi baza o'rniga SQLite faylni `drivers.build_url` ni almashtirib ishlatadi.
 - **So'rovlar:** oqim `app/query/service.py` da: tayyorlash (`prepare_sql` / `prepare_builder`), keyin `run` (kesh, `QueryExecution` logi, bajarish). Bazaga foydalanuvchining xom SQL'i hech qachon yuborilmaydi, faqat `validator.py` daraxtidan qayta yig'ilgani: yangi kirish yo'li qo'shsangiz, shu yo'ldan o'tsin. Builder qiymatlari faqat bind parametr. DuckDB'da foydalanuvchi SQL'i faqat `executor.py` sandbox'ida (`enable_external_access=false`) bajariladi. Kesh va to'xtatish bayrog'i `app/query/store.py` da (Redis yoki xotira). SQLite testlari PostgreSQL'ga xos xatti-harakatni (cancel, `median`, sana qadami) tekshirmaydi.
 - **Saqlangan so'rov ruxsati:** `app/questions/service.py` (`can_view`, `can_edit`). Manba ruxsati yo'q foydalanuvchiga SQL, `query_spec` va baza xatosi matni ko'rsatilmaydi (`show_sql`).
+- **Kolleksiyalar:** daraja `app/collections/service.py` dagi `CollectionAccess` dan (bitta so'rovda bir marta yarating va ro'yxatlarda qayta ishlating). Shaxsiy kolleksiya (va ichidagilar): faqat egasi va Admin. Umumiy: guruhlarga berilgan `view` / `edit`, ichki kolleksiya yaratilganda ota ruxsatlari nusxalanadi, keyin meros yo'q. Shaxsiy kolleksiya foydalanuvchi yaratilganda paydo bo'ladi (`users/service.py`).
+- **Dashboard:** ruxsat faqat dashboard kolleksiyasidan. Uni ko'ra olgan foydalanuvchi kartalar natijasini savol yoki manba ruxsatisiz ham oladi (Viewer shu yo'l bilan ko'radi), shuning uchun kartaga savol qo'shishda muharrir uni ko'ra olishi tekshiriladi (`validate_cards`). Global filtrlar `card_conditions` orqali savolga shart bo'lib qo'shiladi: builder savolda manba ustunlariga (agregatsiyadan oldin), SQL savolda natija ichki so'rov qilinadi (`app/questions/run.py`). Filtr faqat muharrir ulagan ustunga qo'llanadi: `/questions/{id}/results` ixtiyoriy filtr qabul qilmaydi.
+- **Eksport:** `app/questions/export.py`; formula injection'dan himoya (CSV'da `'`, XLSX'da matn turi), har bir eksport audit'ga yoziladi.
 - **Mijoz IP'si:** faqat `request.client.host`. `X-Real-IP`/`X-Forwarded-For` ni qo'lda o'qimang: login limiti shu IP'ga tayanadi. Proksi ishonchi `FORWARDED_ALLOW_IPS` orqali sozlanadi.
 
 ## API hujjati

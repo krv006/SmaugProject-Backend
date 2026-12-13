@@ -12,7 +12,7 @@ To'liq texnik topshiriq (TZ) `api-docs` branch'ida: `docs/` papkasi.
 | 1. Poydevor | Config, metadata DB, Alembic, auth (JWT + cookie), rollar, users/groups, audit log, Docker | ✅ |
 | 2. Ma'lumot | SQL ulanishlar (PostgreSQL, MySQL, MSSQL), sxema sync, skanerlash, fayl yuklash (DuckDB), worker + scheduler | ✅ |
 | 3. So'rovlar | SQL muharriri, validator, query builder, kesh, tarix, saqlangan so'rovlar va grafik sozlamalari (backend; UI frontend jamoasida) | ✅ |
-| 4. Dashboard | Grid, filtrlar, kolleksiya ruxsatlari, eksport | ⏳ |
+| 4. Dashboard | Kolleksiyalar va ruxsatlar, dashboard (12 ustunli grid, viz/matn kartalari, global filtrlar, avto-yangilanish), CSV/XLSX eksport, qidiruv | ✅ |
 
 ## Makefile (Linux)
 
@@ -137,6 +137,16 @@ Barcha yo'llar `/api/v1` prefiksi bilan. To'liq hujjat `api-docs` branch'ida: [d
 | GET, POST | `/questions` | Saqlangan so'rovlar | Hamma / Analyst+ |
 | GET, PATCH, DELETE | `/questions/{id}` | Ko'rish, tahrirlash, o'chirish | Ruxsatga qarab |
 | POST | `/questions/{id}/results` | Saqlangan so'rov natijasi (kesh bilan) | Ruxsatga qarab |
+| GET | `/questions/{id}/export?format=csv\|xlsx` | Natijani faylga yuklab olish | Ruxsatga qarab |
+| GET, POST | `/collections` | Ko'rinadigan kolleksiyalar (shaxsiy ham), yangi kolleksiya | Hamma / Analyst+ |
+| GET, PATCH, DELETE | `/collections/{id}` | Ichidagilar bilan ko'rish, nomlash, ko'chirish, bo'shini o'chirish | Ruxsatga qarab |
+| GET, PUT | `/collections/{id}/permissions` | Guruhlarga `view` / `edit` | Admin |
+| GET, POST | `/dashboards` | Dashboardlar, yangi dashboard | Hamma / Analyst+ |
+| GET, PATCH, DELETE | `/dashboards/{id}` | Filtrlar, kartalar va layout bilan | Ruxsatga qarab |
+| POST | `/dashboards/{id}/cards/{card_id}/results` | Karta natijasi dashboard filtrlari bilan | Kolleksiyani ko'ra oladigan |
+| GET | `/dashboards/{id}/cards/{card_id}/export` | Karta natijasi (filtrlar bilan) CSV/XLSX'ga | Kolleksiyani ko'ra oladigan |
+| GET | `/dashboards/{id}/filters/{filter_id}/values` | Kategoriya filtri qiymatlari | Kolleksiyani ko'ra oladigan |
+| GET | `/search?q=` | So'rov, dashboard va kolleksiyalarni nomi bo'yicha qidirish | Hamma |
 
 Xato formati: `{"error": {"code": "AUTH_INVALID", "message": "...", "details": {}}}`
 
@@ -162,13 +172,15 @@ app/
 ├── db/            # Base, mixin'lar, barcha modellar (Alembic uchun)
 ├── auth/          # setup, login, refresh, logout, me, rate-limit, rol tekshiruvi
 ├── users/         # foydalanuvchilar va guruhlar
-├── collections/   # kolleksiyalar (modellar; API 4-bosqichda)
+├── collections/   # kolleksiyalar va ularning ruxsatlari
 ├── audit/         # audit log
 ├── datasources/   # manbalar: drayverlar, read-only tekshiruvi, sxema sync, skanerlash, ruxsatlar
 ├── files/         # yuklash, o'qish/tozalash (CSV, XLSX, XLS), DuckDB importi
 ├── jobs/          # Job modeli, RQ vazifalari, scheduler
 ├── query/         # SQL validator, query builder kompilyatori, bajarish, kesh, tarix
-├── questions/     # saqlangan so'rovlar va ularga ruxsat
+├── questions/     # saqlangan so'rovlar, ularga ruxsat, CSV/XLSX eksport
+├── dashboards/    # dashboardlar, kartalar, global filtrlar
+├── search/        # /search
 └── health/        # /health
 alembic/           # migratsiyalar
 deploy/            # Dockerfile, docker-compose (prod + dev), nginx, certbot, entrypoint, .env.example

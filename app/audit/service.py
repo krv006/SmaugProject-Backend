@@ -36,6 +36,14 @@ class AuditAction(StrEnum):
     QUESTION_CREATED = "question.created"
     QUESTION_UPDATED = "question.updated"
     QUESTION_DELETED = "question.deleted"
+    QUESTION_EXPORTED = "question.exported"
+    COLLECTION_CREATED = "collection.created"
+    COLLECTION_UPDATED = "collection.updated"
+    COLLECTION_DELETED = "collection.deleted"
+    COLLECTION_PERMISSIONS_CHANGED = "collection.permissions_changed"
+    DASHBOARD_CREATED = "dashboard.created"
+    DASHBOARD_UPDATED = "dashboard.updated"
+    DASHBOARD_DELETED = "dashboard.deleted"
 
 
 def client_ip(request: Request | None) -> str | None:

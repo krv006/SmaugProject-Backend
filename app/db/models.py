@@ -2,6 +2,7 @@
 
 from app.audit.models import AuditLog
 from app.collections.models import Collection, CollectionPermission
+from app.dashboards.models import Dashboard, DashboardCard
 from app.datasources.models import DataSource, DataSourcePermission, DbColumn, DbTable
 from app.db.base import Base
 from app.files.models import UploadedFile
@@ -15,6 +16,8 @@ __all__ = [
     "Base",
     "Collection",
     "CollectionPermission",
+    "Dashboard",
+    "DashboardCard",
     "DataSource",
     "DataSourcePermission",
     "DbColumn",

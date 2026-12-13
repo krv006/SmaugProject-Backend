@@ -1,36 +1,39 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Query, Request, Response, status
+from sqlalchemy import func, select, update
 
 from app.audit.service import AuditAction, write_audit
 from app.auth.deps import AnalystUser, CurrentUser, DbSession
-from app.collections.models import Collection, CollectionLevel
+from app.collections.service import CollectionAccess, require_edit
 from app.core.errors import AppError, ErrorCode, forbidden, not_found
+from app.dashboards.models import DashboardCard
 from app.datasources.models import DataSource
 from app.datasources.service import get_source, require_access
 from app.query import service as query_service
 from app.query.models import QueryMode
 from app.query.schemas import RunOut
 from app.query.spec import QuerySpec
+from app.questions import export
+from app.questions.export import EXPORT_RESPONSES, ExportFormat
 from app.questions.models import Question
+from app.questions.run import prepare_question
 from app.questions.schemas import QuestionCreate, QuestionOut, QuestionUpdate, ResultsRequest
 from app.questions.service import (
     can_edit,
     can_view,
-    collection_levels,
     get_question,
     has_source_access,
     required_level,
     source_of,
 )
-from app.users.models import Role, User
+from app.users.models import User
 
 router = APIRouter(prefix="/questions", tags=["questions"])
 
 
-def _out(db: DbSession, user: User, question: Question) -> QuestionOut:
+def _out(db: DbSession, user: User, question: Question, access: CollectionAccess | None = None) -> QuestionOut:
     visible = has_source_access(db, user, source_of(db, question), question.mode)
     return QuestionOut(
         id=question.id,
@@ -48,16 +51,8 @@ def _out(db: DbSession, user: User, question: Question) -> QuestionOut:
         created_by=question.created_by,
         created_at=question.created_at,
         updated_at=question.updated_at,
-        can_edit=can_edit(db, user, question),
+        can_edit=can_edit(db, user, question, access),
     )
-
-
-def _check_collection(db: DbSession, user: User, collection_id: uuid.UUID) -> None:
-    collection = db.get(Collection, collection_id)
-    if collection is None or collection.org_id != user.org_id:
-        raise not_found("Kolleksiya")
-    if user.role != Role.ADMIN and CollectionLevel.EDIT not in collection_levels(db, user, collection_id):
-        raise forbidden("Bu kolleksiyaga yozish ruxsati yo'q")
 
 
 def _set_query(
@@ -106,14 +101,15 @@ def list_questions(
     query = select(Question).where(Question.org_id == user.org_id).order_by(Question.name)
     if search:
         query = query.where(func.lower(Question.name).contains(search.lower(), autoescape=True))
-    return [_out(db, user, q) for q in db.scalars(query) if can_view(db, user, q)]
+    access = CollectionAccess(db, user)
+    return [_out(db, user, q, access) for q in db.scalars(query) if can_view(db, user, q, access)]
 
 
 @router.post("", response_model=QuestionOut, status_code=status.HTTP_201_CREATED)
 def create_question(body: QuestionCreate, request: Request, user: AnalystUser, db: DbSession) -> QuestionOut:
     ds = get_source(db, user.org_id, body.data_source_id)
     if body.collection_id:
-        _check_collection(db, user, body.collection_id)
+        require_edit(db, user, body.collection_id)
     question = Question(
         org_id=user.org_id,
         data_source_id=ds.id,
@@ -150,7 +146,7 @@ def update_question(
 
     if "collection_id" in data and data["collection_id"] != question.collection_id:
         if data["collection_id"]:
-            _check_collection(db, user, data["collection_id"])
+            require_edit(db, user, data["collection_id"])
         question.collection_id = data["collection_id"]
     for name in ("name", "viz_type", "viz_settings"):
         if data.get(name) is not None:
@@ -182,6 +178,8 @@ def delete_question(question_id: uuid.UUID, request: Request, user: AnalystUser,
     if not can_edit(db, user, question):
         raise forbidden("Bu savolni o'chirish ruxsati yo'q")
     _audit(db, AuditAction.QUESTION_DELETED, user, question, request)
+    # Dashboard kartalari "savol o'chirilgan" holatida qoladi (FK ham SET NULL, SQLite'da FK o'chiq bo'lishi mumkin)
+    db.execute(update(DashboardCard).where(DashboardCard.question_id == question.id).values(question_id=None))
     db.delete(question)
     db.commit()
 
@@ -190,14 +188,8 @@ def delete_question(question_id: uuid.UUID, request: Request, user: AnalystUser,
 def question_results(question_id: uuid.UUID, body: ResultsRequest, user: CurrentUser, db: DbSession) -> RunOut:
     """Saqlangan so'rov natijasi (kesh bilan). Viewer manbaga kirishsiz ham, kolleksiya ruxsati orqali."""
     question = get_question(db, user, question_id)
-    ds = source_of(db, question)
-    if ds is None:
-        raise not_found("Ma'lumot manbasi")
-    if question.mode == QueryMode.SQL:
-        prepared = query_service.prepare_sql(db, ds, question.sql_text or "")
-    else:
-        spec = QuerySpec.model_validate(question.query_spec)
-        prepared = query_service.prepare_builder(db, user, ds, spec, check_view=False)
+    prepared = prepare_question(db, user, question)
+    ds = prepared.source
     result = query_service.run(
         db,
         user,
@@ -213,3 +205,54 @@ def question_results(question_id: uuid.UUID, body: ResultsRequest, user: Current
         question.result_columns = columns
         db.commit()
     return result
+
+
+@router.get("/{question_id}/export", response_class=Response, responses=EXPORT_RESPONSES)
+def export_question(
+    question_id: uuid.UUID,
+    request: Request,
+    user: CurrentUser,
+    db: DbSession,
+    format: Annotated[ExportFormat, Query()] = "csv",  # noqa: A002 - TZ'dagi query nomi
+) -> Response:
+    """Natijani CSV yoki XLSX fayl sifatida yuklab olish (manbaning max_rows limiti bilan)."""
+    question = get_question(db, user, question_id)
+    prepared = prepare_question(db, user, question)
+    result = query_service.run(
+        db,
+        user,
+        prepared,
+        question_id=question.id,
+        cache_ttl=question.cache_ttl,
+        show_sql=has_source_access(db, user, prepared.source, question.mode),
+    )
+    return export_response(db, user, request, question, result, format)
+
+
+def export_response(
+    db: DbSession,
+    user: User,
+    request: Request,
+    question: Question,
+    result: RunOut,
+    fmt: ExportFormat,
+    dashboard_id: uuid.UUID | None = None,
+) -> Response:
+    details: dict[str, Any] = {"name": question.name, "format": fmt, "rows": result.row_count}
+    if dashboard_id:
+        details["dashboard_id"] = str(dashboard_id)
+    write_audit(
+        db,
+        AuditAction.QUESTION_EXPORTED,
+        user_id=user.id,
+        entity_type="question",
+        entity_id=question.id,
+        details=details,
+        request=request,
+    )
+    db.commit()
+    return Response(
+        content=export.render(result, fmt, question.name),
+        media_type=export.MEDIA_TYPES[fmt],
+        headers={"Content-Disposition": export.content_disposition(question.name, fmt)},
+    )
