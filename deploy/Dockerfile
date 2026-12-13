@@ -1,3 +1,6 @@
+# Build context loyiha ildizi (..), shuning uchun yo'llar ildizga nisbatan.
+# Qo'lda yig'ish: docker build -f deploy/Dockerfile -t smaug-api .
+
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -13,7 +16,7 @@ RUN pip install -r requirements.txt
 COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
-COPY docker/entrypoint.sh /entrypoint.sh
+COPY deploy/entrypoint.sh /entrypoint.sh
 
 RUN chmod +x /entrypoint.sh \
     && useradd --create-home --uid 1000 smaug \

@@ -25,7 +25,7 @@ py -3.13 -m venv .venv
 copy .env.example .env
 
 # 3. PostgreSQL va Redis (Docker Desktop yoqilgan bo'lishi kerak)
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f deploy/docker-compose.dev.yml up -d
 
 # 4. Migratsiyalar va server
 .venv\Scripts\alembic upgrade head
@@ -36,12 +36,15 @@ Swagger: http://127.0.0.1:8000/docs. Birinchi ochilishda `POST /api/v1/setup` bi
 
 ## Production (Docker Compose)
 
+Docker va deploy uchun kerak bo'ladigan hamma fayllar [`deploy/`](deploy/README.md) papkasida.
+
 ```bash
-cp .env.example .env   # SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD ni o'zgartiring; ENV=production, COOKIE_SECURE=true
+cd deploy
+cp .env.example .env   # SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD ni to'ldiring
 docker compose up -d --build
 ```
 
-Migratsiyalar konteyner ishga tushganda avtomatik bajariladi.
+Migratsiyalar konteyner ishga tushganda avtomatik bajariladi. Batafsil: [deploy/README.md](deploy/README.md).
 
 ## Tekshiruvlar
 
@@ -88,5 +91,6 @@ app/
 ├── audit/         # audit log
 └── health/        # /health
 alembic/           # migratsiyalar
+deploy/            # Dockerfile, docker-compose (prod + dev), entrypoint, .env.example
 tests/             # pytest
 ```

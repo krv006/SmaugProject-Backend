@@ -1,6 +1,9 @@
 # Lokal ishlab chiqish uchun faqat PostgreSQL va Redis.
-# Ishga tushirish: docker compose -f docker-compose.dev.yml up -d
+# Ishga tushirish (loyiha ildizidan):
+#   docker compose -f deploy/docker-compose.dev.yml up -d
 # API'ni lokal ishga tushiring: fastapi dev app/main.py
+
+name: smaug-dev
 
 services:
   postgres:

@@ -1,14 +1,21 @@
-# Production / staging. Ishga tushirish: docker compose up -d
+# Production / staging.
+# Ishga tushirish (deploy/ papkasida):
+#   cp .env.example .env   # sirlarni to'ldiring
+#   docker compose up -d --build
 # nginx, worker va scheduler keyingi bosqichlarda qo'shiladi.
+
+name: smaug
 
 services:
   api:
-    build: .
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
     image: smaug-api:latest
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smaug}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env da berilishi kerak}@postgres:5432/${POSTGRES_DB:-smaug}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smaug}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD deploy/.env da berilishi kerak}@postgres:5432/${POSTGRES_DB:-smaug}
       REDIS_URL: redis://redis:6379/0
     volumes:
       - storage:/srv/storage
@@ -25,7 +32,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-smaug}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env da berilishi kerak}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD deploy/.env da berilishi kerak}
       POSTGRES_DB: ${POSTGRES_DB:-smaug}
     volumes:
       - pgdata:/var/lib/postgresql/data

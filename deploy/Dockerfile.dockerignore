@@ -1,0 +1,19 @@
+# deploy/Dockerfile uchun ignore fayli (BuildKit uni Dockerfile yonidan o'qiydi).
+# Build context loyiha ildizi, naqshlar ildizga nisbatan.
+**/.git
+.github
+.idea
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+**/.env
+docs
+tests
+storage
+**/*.sqlite3
+**/*.db
+deploy/docker-compose*.yml
