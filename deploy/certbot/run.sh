@@ -2,11 +2,19 @@
 # Let's Encrypt sertifikatini oladi va har 12 soatda yangilashni tekshiradi.
 # Tekshiruv webroot orqali: nginx /.well-known/acme-challenge/ ni /var/www/certbot dan beradi.
 # nginx yangi sertifikatni o'zi sezadi va reload qiladi (deploy/nginx/start.sh).
+#
+# CERT_MODE=self-signed yoki custom bo'lsa (install.sh), sertifikat qo'lda qo'yilgan:
+# certbot hech narsa qilmaydi, faqat kutib turadi.
 
 set -eu
 
 : "${DOMAIN:?DOMAIN deploy/.env da berilishi kerak}"
 WEBROOT=/var/www/certbot
+
+if [ "${CERT_MODE:-letsencrypt}" != "letsencrypt" ]; then
+    echo "certbot: CERT_MODE=${CERT_MODE}, Let's Encrypt ishlatilmaydi."
+    exec sleep 2147483647
+fi
 
 if [ -n "${CERTBOT_EMAIL:-}" ]; then
     email_args="--email $CERTBOT_EMAIL --no-eff-email"

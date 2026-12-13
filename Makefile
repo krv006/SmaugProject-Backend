@@ -13,7 +13,6 @@ PY         := $(BIN)/python
 COMPOSE     := docker compose --project-directory deploy -f deploy/docker-compose.yml
 COMPOSE_DEV := docker compose -f deploy/docker-compose.dev.yml
 BACKUP_DIR  ?= backups
-STAMP       := $(shell date +%Y%m%d_%H%M%S)
 
 ##@ Yordam
 
@@ -144,11 +143,13 @@ update: deploy/.env ## Yangilash: git pull + qayta build + ishga tushirish
 	$(COMPOSE) ps
 
 .PHONY: backup
-backup: ## Metadata bazasi va storage zaxirasi (backups/ papkasiga)
-	mkdir -p $(BACKUP_DIR)
-	set -o pipefail; $(COMPOSE) exec -T postgres sh -c 'pg_dump -U "$$POSTGRES_USER" "$$POSTGRES_DB"' | gzip > $(BACKUP_DIR)/db_$(STAMP).sql.gz
-	$(COMPOSE) exec -T api tar -czf - -C /srv storage > $(BACKUP_DIR)/storage_$(STAMP).tar.gz
-	@echo "Zaxira tayyor: $(BACKUP_DIR)/db_$(STAMP).sql.gz, $(BACKUP_DIR)/storage_$(STAMP).tar.gz"
+backup: ## Metadata bazasi va storage zaxirasi (backups/ papkasiga, 14 kundan eskilari o'chadi)
+	deploy/backup.sh --dir $(BACKUP_DIR)
+
+.PHONY: server-install
+server-install: ## Toza serverga o'rnatish: make server-install d=bi.company.uz e=admin@company.uz
+	@test -n "$(d)" || { echo 'Domen kerak: make server-install d=bi.company.uz'; exit 1; }
+	sudo deploy/install.sh --domain $(d) $(if $(e),--email $(e))
 
 deploy/.env:
 	@echo "deploy/.env topilmadi. Avval: make env"; exit 1

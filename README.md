@@ -31,7 +31,8 @@ Linux'da hamma ishlar `make` orqali bajariladi. To'liq ro'yxat: `make help`.
 | `make ps` / `make logs s=api` | Holat va loglar |
 | `make health` | `/health` tekshiruvi |
 | `make update` | `git pull` + qayta build + ishga tushirish |
-| `make backup` | Baza (`pg_dump`) va storage zaxirasi `backups/` ga |
+| `make backup` | Baza (`pg_dump`) va storage zaxirasi `backups/` ga (14 kundan eskilari o'chadi) |
+| `make server-install d=domen` | Toza serverga o'rnatish (`deploy/install.sh`) |
 | `make shell` / `make dbshell` | API konteyneri / psql konsoli |
 
 ### Lokal (Linux)
@@ -46,12 +47,11 @@ make run
 ### Serverda birinchi marta
 
 ```bash
-git clone https://github.com/krv006/SmaugProject-Backend.git && cd SmaugProject-Backend
-make env      # deploy/.env yaratiladi, sirlar generatsiya qilinadi
-nano deploy/.env   # DOMAIN, CERTBOT_EMAIL, CORS_ORIGINS ni tekshiring
-make up
-make health
+git clone https://github.com/krv006/SmaugProject-Backend.git smaug && cd smaug
+sudo deploy/install.sh --domain bi.company.uz --email admin@company.uz
 ```
+
+`install.sh` serverni tekshiradi, sirlarni generatsiya qiladi, HTTPS sertifikatini sozlaydi (Let's Encrypt, o'z-o'zidan imzolangan yoki tashkilot sertifikati), hamma servislarni ishga tushiradi va kunlik zaxira cron'ini qo'shadi. Internetsiz o'rnatish va boshqa variantlar: [deploy/README.md](deploy/README.md).
 
 ## Lokal ishga tushirish (Windows)
 

@@ -108,6 +108,7 @@ services:
       DOMAIN: ${DOMAIN:?DOMAIN deploy/.env da berilishi kerak}
       CERTBOT_EMAIL: ${CERTBOT_EMAIL:-}
       CERTBOT_STAGING: ${CERTBOT_STAGING:-0}
+      CERT_MODE: ${CERT_MODE:-letsencrypt}
     volumes:
       - ./certbot/run.sh:/opt/certbot/run.sh:ro
       - letsencrypt:/etc/letsencrypt

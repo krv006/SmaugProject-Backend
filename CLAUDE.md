@@ -54,7 +54,7 @@ Hujjatlar `main` da emas, `api-docs` branch'ida: `docs/API.md` va `docs/openapi.
 
 ## Sozlamalar va deploy
 
-Sozlamalar `app/core/config.py` dagi `Settings` da. Yangisini `.env.example` va `deploy/.env.example` ga ham qo'shing. `ENV=production` bo'lsa, standart `SECRET_KEY` yoki `COOKIE_SECURE=false` bilan ilova ishga tushmaydi. `REDIS_URL` bo'sh bo'lsa, login limiti jarayon xotirasida (bir nechta worker'da noto'g'ri sanaydi). Docker fayllari `deploy/` da, build context repo ildizi.
+Sozlamalar `app/core/config.py` dagi `Settings` da. Yangisini `.env.example` va `deploy/.env.example` ga ham qo'shing. `ENV=production` bo'lsa, standart `SECRET_KEY` yoki `COOKIE_SECURE=false` bilan ilova ishga tushmaydi. `REDIS_URL` bo'sh bo'lsa, login limiti jarayon xotirasida (bir nechta worker'da noto'g'ri sanaydi). Docker fayllari `deploy/` da, build context repo ildizi. Toza serverga o'rnatish `deploy/install.sh` (tekshiruvlar, `.env`, sertifikat rejimi `CERT_MODE`, offline `--images`, zaxira cron'i `deploy/backup.sh`); u qayta ishga tushirilganda sirlarga tegmasligi va hech narsa o'zgartirishdan oldin parametrlarni tekshirishi kerak. Skriptlarni o'zgartirsangiz `shellcheck` dan o'tkazing.
 
 ## `.gitignore` tuzog'i
 

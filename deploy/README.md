@@ -13,10 +13,74 @@ Docker va joylashtirish uchun kerak bo'ladigan hamma fayllar shu papkada.
 | `docker-compose.dev.yml` | Lokal ishlab chiqish: faqat `postgres` va `redis` (portlar ochiq) |
 | `.env.example` | Production sozlamalari namunasi |
 | `init-env.sh` | `.env.example` dan `.env` yaratadi va sirlarni generatsiya qiladi (`make env`) |
+| `install.sh` | Toza serverga o'rnatish: tekshiruvlar, `.env`, sertifikat, ishga tushirish, zaxira cron'i |
+| `backup.sh` | `pg_dump` + storage arxivi, eski zaxiralarni o'chiradi (`make backup`, kunlik cron) |
 
 > Build context loyiha ildizi (`..`), shuning uchun `Dockerfile` ichidagi yo'llar ildizga nisbatan yozilgan.
 >
 > Linux serverda hamma amallar loyiha ildizidagi **`Makefile`** orqali bajariladi: `make help`.
+
+## Toza serverga o'rnatish (install.sh)
+
+Ubuntu 22.04+ yoki RHEL 8+, Docker 24+ (`--install-docker` bilan skript o'zi o'rnatadi). Domenning DNS A yozuvi shu serverga qaratilgan, 80 va 443 portlar ochiq bo'lsin.
+
+```bash
+git clone https://github.com/krv006/SmaugProject-Backend.git smaug && cd smaug
+sudo deploy/install.sh --domain bi.company.uz --email admin@company.uz
+```
+
+Skript:
+
+1. Docker, `docker compose`, 80/443 portlar va resurslarni (4 vCPU, 8 GB RAM, 50 GB disk) tekshiradi. Resurs kam bo'lsa ogohlantiradi, Docker yoki port muammosida to'xtaydi.
+2. `deploy/.env` yaratadi: `SECRET_KEY`, `ENCRYPTION_KEY`, `POSTGRES_PASSWORD` generatsiya qilinadi, `DOMAIN` va `CORS_ORIGINS` yoziladi. Mavjud `.env` dagi sirlarga tegmaydi.
+3. Sertifikatni sozlaydi (`--cert-mode`, pastda).
+4. Image'larni yig'adi, hamma servislarni ishga tushiradi va API sog'lom bo'lishini kutadi (migratsiyalar avtomatik).
+5. Kunlik zaxira cron'ini qo'shadi: `/etc/cron.d/smaug-backup`, har kuni 02:30, `backups/` ga, 14 kun saqlanadi (`--no-backup-cron` bilan o'chiriladi).
+6. Oxirida manzilni va birinchi Admin hali yaratilmagan bo'lsa, setup buyrug'ini chiqaradi.
+
+Qayta ishga tushirish xavfsiz: masalan, domen yoki sertifikatni almashtirish uchun shu buyruqni yangi parametrlar bilan bering. Barcha parametrlar: `deploy/install.sh --help`.
+
+### Sertifikat rejimlari
+
+| `--cert-mode` | Qachon | Izoh |
+|---|---|---|
+| `letsencrypt` (standart) | Server internetga ochiq, domen bor | certbot oladi va yangilaydi; `--staging` sinov uchun |
+| `self-signed` | Ichki tarmoq, domen yoki IP manzil | 825 kunlik sertifikat yaratiladi, brauzer ogohlantiradi |
+| `custom` | Tashkilotning o'z sertifikati | `--cert fullchain.pem --key privkey.pem`; kalit sertifikatga mosligi tekshiriladi |
+
+```bash
+sudo deploy/install.sh --domain 10.0.5.20 --cert-mode self-signed
+sudo deploy/install.sh --cert-mode custom --cert /root/bi.pem --key /root/bi.key
+```
+
+### Internetsiz (offline) o'rnatish
+
+Internetli mashinada (Linux, Docker bilan) image'lar arxivini tayyorlang:
+
+```bash
+deploy/install.sh --export-images smaug-images.tar.gz
+```
+
+Arxivni loyiha papkasi bilan birga serverga ko'chiring va u yerda:
+
+```bash
+sudo deploy/install.sh --images smaug-images.tar.gz --domain bi.company.local --cert-mode self-signed
+```
+
+Offline serverda Let's Encrypt ishlamaydi: `self-signed` yoki `custom` ni tanlang. Yangilash ham shunday: yangi arxiv bilan `install.sh --images ...` qayta ishga tushiriladi, migratsiyalar avtomatik bajariladi.
+
+### Zaxiradan tiklash
+
+```bash
+docker compose --project-directory deploy -f deploy/docker-compose.yml stop api worker scheduler
+gunzip -c backups/db_YYYYMMDD_HHMMSS.sql.gz | docker compose --project-directory deploy -f deploy/docker-compose.yml \
+    exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE $POSTGRES_DB" -c "CREATE DATABASE $POSTGRES_DB OWNER $POSTGRES_USER" && psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose --project-directory deploy -f deploy/docker-compose.yml run --rm --no-deps -T api \
+    sh -c 'rm -rf /srv/storage/* && tar -xzf - -C /srv' < backups/storage_YYYYMMDD_HHMMSS.tar.gz
+make up
+```
+
+`deploy/.env` (ayniqsa `ENCRYPTION_KEY`) zaxira bilan birga saqlanishi kerak: busiz manbalar parollarini ochib bo'lmaydi.
 
 ## Production / staging (Makefile bilan)
 
@@ -112,5 +176,3 @@ docker compose -f deploy/docker-compose.dev.yml up -d
 TZ'dagi o'rnatish paketining qolgan qismlari:
 
 - nginx'da frontend statik fayllari (frontend tayyor bo'lganda)
-- Kunlik avtomatik zaxira (cron + `make backup`)
-- Offline o'rnatish uchun `docker save` arxivi
