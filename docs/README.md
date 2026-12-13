@@ -10,6 +10,8 @@ Mahsulot web ilova bo'ladi (**FastAPI + React + TypeScript**) va mijoz serverida
 
 ## Mundarija
 
+> 📄 To'liq TZ bitta faylda: **[TZ.md](TZ.md)**
+
 | № | Bo'lim | Qisqacha |
 |---|---|---|
 | 01 | [Kirish va raqobatchilar](01-overview.md) | Muammo, maqsadli foydalanuvchilar, raqobatchilar tahlili |
