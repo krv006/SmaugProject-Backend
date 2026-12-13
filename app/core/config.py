@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     # CORS: faqat ilovaning o'z domeni
     CORS_ORIGINS: list[str] = []
 
+    # Fayllar: yuklangan asl fayllar va DuckDB fayllari (Docker'da /srv/storage)
+    STORAGE_DIR: str = "storage"
+    FILE_MAX_MB: int = Field(default=200, ge=1)
+
+    # Ma'lumot manbalari
+    DATASOURCE_CONNECT_TIMEOUT: int = Field(default=10, ge=1, le=60)
+    SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5)
+    SCAN_INTERVAL_HOURS: int = Field(default=24, ge=1)
+
     @property
     def is_production(self) -> bool:
         return self.ENV == "production"

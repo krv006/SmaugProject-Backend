@@ -30,13 +30,25 @@ def _check_redis() -> CheckState:
         return "error"
 
 
+def _check_worker() -> CheckState:
+    """REDIS_URL bo'lmasa vazifalar so'rov ichida bajariladi: worker kerak emas."""
+    if not settings.REDIS_URL:
+        return "disabled"
+    try:
+        from app.jobs.service import worker_count
+
+        return "ok" if worker_count() > 0 else "error"
+    except Exception:
+        return "error"
+
+
 @router.get(
     "/health",
     response_model=HealthOut,
     responses={503: {"model": HealthOut, "description": "Biror servis ishlamayapti"}},
 )
 def health(db: DbSession, response: Response) -> HealthOut:
-    """Servis holati (DB, Redis). Worker tekshiruvi worker qo'shilganda qo'shiladi."""
+    """Servis holati (DB, Redis, worker)."""
     checks: dict[str, CheckState] = {}
     try:
         db.execute(text("SELECT 1"))
@@ -44,6 +56,9 @@ def health(db: DbSession, response: Response) -> HealthOut:
     except Exception:
         checks["database"] = "error"
     checks["redis"] = _check_redis()
+    checks["worker"] = (
+        _check_worker() if checks["redis"] == "ok" else "disabled" if checks["redis"] == "disabled" else "error"
+    )
 
     healthy = all(v != "error" for v in checks.values())
     if not healthy:

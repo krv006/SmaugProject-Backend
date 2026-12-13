@@ -6,7 +6,10 @@ from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.errors import ErrorResponse, register_error_handlers
 from app.core.logs import log_requests, setup_logging
+from app.datasources.router import router as datasources_router
+from app.files.router import router as files_router
 from app.health.router import router as health_router
+from app.jobs.router import router as jobs_router
 from app.users.router import router as users_router
 
 _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
@@ -33,7 +36,7 @@ def create_app() -> FastAPI:
             CORSMiddleware,
             allow_origins=settings.CORS_ORIGINS,
             allow_credentials=True,
-            allow_methods=["GET", "POST", "PATCH", "DELETE"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=["Authorization", "Content-Type"],
         )
 
@@ -57,6 +60,9 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix=settings.API_PREFIX)
     app.include_router(users_router, prefix=settings.API_PREFIX)
     app.include_router(audit_router, prefix=settings.API_PREFIX)
+    app.include_router(datasources_router, prefix=settings.API_PREFIX)
+    app.include_router(files_router, prefix=settings.API_PREFIX)
+    app.include_router(jobs_router, prefix=settings.API_PREFIX)
     return app
 
 

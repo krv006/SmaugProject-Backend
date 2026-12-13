@@ -4,10 +4,10 @@ Docker va joylashtirish uchun kerak bo'ladigan hamma fayllar shu papkada.
 
 | Fayl | Vazifasi |
 |---|---|
-| `Dockerfile` | API image'i (Python 3.13, uvicorn 4 worker, root bo'lmagan foydalanuvchi) |
+| `Dockerfile` | api, worker va scheduler image'i (Python 3.13, ODBC Driver 18, root bo'lmagan foydalanuvchi) |
 | `Dockerfile.dockerignore` | Image'ga tushmaydigan fayllar (`.env`, testlar, docs, venv) |
-| `entrypoint.sh` | Konteyner ishga tushganda `alembic upgrade head` bajaradi |
-| `docker-compose.yml` | Production / staging: `api`, `postgres`, `redis`, `nginx`, `certbot` |
+| `entrypoint.sh` | `api` ishga tushganda `alembic upgrade head` bajaradi (worker va scheduler'da `RUN_MIGRATIONS=0`) |
+| `docker-compose.yml` | Production / staging: `api`, `worker`, `scheduler`, `postgres`, `redis`, `nginx`, `certbot` |
 | `nginx/` | nginx konfiguratsiya shablonlari va `start.sh` (HTTPS'ni sertifikat paydo bo'lganda o'zi yoqadi) |
 | `certbot/run.sh` | Let's Encrypt sertifikatini oladi va har 12 soatda yangilaydi |
 | `docker-compose.dev.yml` | Lokal ishlab chiqish: faqat `postgres` va `redis` (portlar ochiq) |
@@ -76,6 +76,12 @@ Yangilash ham avtomatik: certbot har 12 soatda `renew` qiladi, nginx o'zgarishni
 
 Talablar: `DOMAIN` ning DNS A yozuvi shu serverga qaratilgan, 80 va 443 portlar ochiq, serverda boshqa nginx/apache bu portlarni band qilmagan. Holatni ko'rish: `make logs s=certbot`, `make logs s=nginx`, `make ssl`. Sinov uchun `CERTBOT_STAGING=1` (Let's Encrypt limitlariga tushmaydi, brauzer ishonmaydi).
 
+### Worker va scheduler
+
+`worker` (RQ) sxema sinxronizatsiyasi, skanerlash va fayl importini bajaradi; DuckDB fayllariga faqat u yozadi. `scheduler` har daqiqada tekshirib, har soatlik sync va kunlik skanerlash vazifalarini navbatga qo'yadi. Ikkalasi API bilan bitta image'dan ishlaydi (`RUN_MIGRATIONS=0`: migratsiyani faqat `api` bajaradi). Worker ishlamasa `/health` 503 qaytaradi (`checks.worker = error`). Loglar: `make logs s=worker`.
+
+Image'da MSSQL uchun Microsoft ODBC Driver 18 o'rnatilgan.
+
 ### Reverse proxy
 
 Ilova mijoz yuborgan `X-Real-IP` header'iga ishonmaydi. nginx `X-Forwarded-For` ni mijoz IP'si bilan qayta yozadi, uvicorn esa uni faqat nginx'ning doimiy IP'sidan (`172.28.10.10`, `FORWARDED_ALLOW_IPS`) qabul qiladi. Bu qiymatni `*` qilmang: login limitini aylanib o'tish mumkin bo'lib qoladi.
@@ -106,6 +112,5 @@ docker compose -f deploy/docker-compose.dev.yml up -d
 TZ'dagi o'rnatish paketining qolgan qismlari:
 
 - nginx'da frontend statik fayllari (frontend tayyor bo'lganda)
-- `worker` va `scheduler` servislari (RQ)
 - Kunlik avtomatik zaxira (cron + `make backup`)
 - Offline o'rnatish uchun `docker save` arxivi

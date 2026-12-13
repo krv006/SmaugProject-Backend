@@ -2,7 +2,10 @@
 
 from app.audit.models import AuditLog
 from app.collections.models import Collection, CollectionPermission
+from app.datasources.models import DataSource, DataSourcePermission, DbColumn, DbTable
 from app.db.base import Base
+from app.files.models import UploadedFile
+from app.jobs.models import Job
 from app.users.models import Group, GroupMember, Organization, User
 
 __all__ = [
@@ -10,8 +13,14 @@ __all__ = [
     "Base",
     "Collection",
     "CollectionPermission",
+    "DataSource",
+    "DataSourcePermission",
+    "DbColumn",
+    "DbTable",
     "Group",
     "GroupMember",
+    "Job",
     "Organization",
+    "UploadedFile",
     "User",
 ]

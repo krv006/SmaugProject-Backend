@@ -13,6 +13,7 @@ os.environ.update(
 )
 
 from collections.abc import Generator  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -21,6 +22,8 @@ from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.auth.rate_limit import MemoryLoginLimiter, login_limiter  # noqa: E402
+from app.core import database  # noqa: E402
+from app.core.config import settings  # noqa: E402
 from app.core.database import get_db  # noqa: E402
 from app.db.models import Base  # noqa: E402
 from app.main import app  # noqa: E402
@@ -40,7 +43,13 @@ def db_session_factory() -> Generator[sessionmaker[Session], None, None]:
 
 
 @pytest.fixture()
-def client(db_session_factory: sessionmaker[Session]) -> Generator[TestClient, None, None]:
+def client(
+    db_session_factory: sessionmaker[Session], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    # Vazifalar (REDIS_URL bo'sh: so'rov ichida bajariladi) ham test bazasiga yozadi
+    monkeypatch.setattr(database, "SessionLocal", db_session_factory)
+    monkeypatch.setattr(settings, "STORAGE_DIR", str(tmp_path / "storage"))
+
     def _get_db() -> Generator[Session, None, None]:
         db = db_session_factory()
         try:

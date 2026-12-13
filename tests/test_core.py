@@ -10,7 +10,7 @@ from tests.conftest import API
 def test_health(client: TestClient) -> None:
     resp = client.get(f"{API}/health")
     assert resp.status_code == 200
-    assert resp.json()["checks"] == {"database": "ok", "redis": "disabled"}
+    assert resp.json()["checks"] == {"database": "ok", "redis": "disabled", "worker": "disabled"}
 
 
 def test_security_headers(client: TestClient) -> None:

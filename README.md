@@ -10,7 +10,7 @@ To'liq texnik topshiriq (TZ) `api-docs` branch'ida: `docs/` papkasi.
 | Bosqich | Mazmuni | Holat |
 |---|---|---|
 | 1. Poydevor | Config, metadata DB, Alembic, auth (JWT + cookie), rollar, users/groups, audit log, Docker | ✅ |
-| 2. Ma'lumot | SQL ulanishlar, sxema sync, fayl yuklash (DuckDB) | ⏳ |
+| 2. Ma'lumot | SQL ulanishlar (PostgreSQL, MySQL, MSSQL), sxema sync, skanerlash, fayl yuklash (DuckDB), worker + scheduler | ✅ |
 | 3. So'rovlar | SQL muharriri, validator, query builder, grafiklar | ⏳ |
 | 4. Dashboard | Grid, filtrlar, kolleksiya ruxsatlari, eksport | ⏳ |
 
@@ -95,7 +95,7 @@ Migratsiyalar konteyner ishga tushganda avtomatik bajariladi. Batafsil: [deploy/
 
 Shu tekshiruvlar GitHub Actions'da (`.github/workflows/ci.yml`) PostgreSQL bilan ham ishlaydi.
 
-## API (1-bosqich)
+## API
 
 Barcha yo'llar `/api/v1` prefiksi bilan. To'liq hujjat `api-docs` branch'ida: [docs/API.md](https://github.com/krv006/SmaugProject-Backend/blob/api-docs/docs/API.md), [docs/openapi.json](https://github.com/krv006/SmaugProject-Backend/blob/api-docs/docs/openapi.json). Sxema `python -m app.core.export_openapi` bilan yaratiladi.
 
@@ -114,7 +114,22 @@ Barcha yo'llar `/api/v1` prefiksi bilan. To'liq hujjat `api-docs` branch'ida: [d
 | POST | `/groups/{id}/members` | A'zo qo'shish | Admin |
 | DELETE | `/groups/{id}/members/{user_id}` | A'zoni olib tashlash | Admin |
 | GET | `/audit-log` | Audit log: `user_id`, `action`, `entity_type`, `date_from`, `date_to`, `limit` (≤200), `offset` | Admin |
-| GET | `/health` | DB va Redis holati | Ochiq |
+| GET | `/health` | DB, Redis va worker holati | Ochiq |
+| GET, POST | `/data-sources` | Manbalar (Analyst: ruxsat berilganlari), yangi manba | Analyst+ / Admin |
+| POST | `/data-sources/test` | Saqlamasdan ulanishni va read-only'ni tekshirish | Admin |
+| GET, PATCH, DELETE | `/data-sources/{id}` | Ko'rish, tahrirlash (qayta tekshiruv + sync), o'chirish | Analyst+ / Admin |
+| POST | `/data-sources/{id}/sync` | Qo'lda sinxronlash → 202, `job_id` | Admin |
+| GET | `/data-sources/{id}/schema` | Sxema → jadval → ustun daraxti | Analyst+ |
+| GET, PUT | `/data-sources/{id}/permissions` | Guruhlarga `none` / `query_builder` / `sql` | Admin |
+| GET | `/tables/{id}/preview` | Birinchi 100 qator + ustun statistikasi | Analyst+ |
+| GET | `/columns/{id}/values` | Filtr uchun keshlangan qiymatlar | Hamma |
+| POST | `/files/upload` | Fayl yuklash (.csv, .tsv, .xlsx, .xls, 200 MB gacha) | Analyst+ |
+| GET | `/files`, `/files/{id}` | Fayllar va import holati | Analyst+ |
+| GET | `/files/{id}/inspect` | Varaqlar, preview, aniqlangan turlar | Analyst+ |
+| POST | `/files/{id}/import` | Sozlamalar bilan import → 202, har varaqqa `job_id` | Analyst+ (egasi) |
+| POST | `/files/{id}/replace`, `/files/{id}/append` | Jadvalni almashtirish / qatorlar qo'shish → 202 | Analyst+ (egasi) |
+| DELETE | `/files/{id}` | Jadval va faylni o'chirish | Analyst+ (egasi) |
+| GET | `/jobs/{id}` | Background vazifa holati | Egasi yoki Admin |
 
 Xato formati: `{"error": {"code": "AUTH_INVALID", "message": "...", "details": {}}}`
 
@@ -142,6 +157,9 @@ app/
 ├── users/         # foydalanuvchilar va guruhlar
 ├── collections/   # kolleksiyalar (modellar; API 4-bosqichda)
 ├── audit/         # audit log
+├── datasources/   # manbalar: drayverlar, read-only tekshiruvi, sxema sync, skanerlash, ruxsatlar
+├── files/         # yuklash, o'qish/tozalash (CSV, XLSX, XLS), DuckDB importi
+├── jobs/          # Job modeli, RQ vazifalari, scheduler
 └── health/        # /health
 alembic/           # migratsiyalar
 deploy/            # Dockerfile, docker-compose (prod + dev), nginx, certbot, entrypoint, .env.example

@@ -99,8 +99,8 @@ down: ## Servislarni to'xtatish (ma'lumotlar saqlanadi)
 	$(COMPOSE) down
 
 .PHONY: restart
-restart: ## API'ni qayta ishga tushirish
-	$(COMPOSE) restart api
+restart: ## api, worker va scheduler'ni qayta ishga tushirish
+	$(COMPOSE) restart api worker scheduler
 
 .PHONY: ps
 ps: ## Servislar holati

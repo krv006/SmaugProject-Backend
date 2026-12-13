@@ -1,4 +1,4 @@
-# Production / staging: api + postgres + redis + nginx (HTTPS) + certbot.
+# Production / staging: api + worker + scheduler + postgres + redis + nginx (HTTPS) + certbot.
 # Ishga tushirish (loyiha ildizida):
 #   make env    # deploy/.env yaratadi, DOMAIN va CERTBOT_EMAIL ni tekshiring
 #   make up
@@ -7,21 +7,34 @@
 
 name: smaug
 
+# api, worker va scheduler bitta image va bitta sozlamalar bilan ishlaydi
+x-app: &app
+  image: smaug-api:latest
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - storage:/srv/storage
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smaug}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD deploy/.env da berilishi kerak}@postgres:5432/${POSTGRES_DB:-smaug}
+  REDIS_URL: redis://redis:6379/0
+
 services:
   api:
+    <<: *app
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    image: smaug-api:latest
-    restart: unless-stopped
-    env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smaug}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD deploy/.env da berilishi kerak}@postgres:5432/${POSTGRES_DB:-smaug}
-      REDIS_URL: redis://redis:6379/0
+      <<: *app-env
       # uvicorn X-Forwarded-For ni faqat nginx konteyneridan qabul qiladi
       FORWARDED_ALLOW_IPS: 172.28.10.10
-    volumes:
-      - storage:/srv/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/setup/status', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     # Faqat serverning o'zidan (make health); tashqaridan kirish nginx orqali
     ports:
       - "127.0.0.1:8000:8000"
@@ -32,6 +45,32 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  # RQ worker: sxema sinxronizatsiyasi, skanerlash, fayl importi (DuckDB'ga faqat worker yozadi)
+  worker:
+    <<: *app
+    command: ["rq", "worker", "--url", "redis://redis:6379/0", "default"]
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "0"
+    networks:
+      - smaug
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Har soatlik sync va kunlik skanerlash vazifalarini navbatga qo'yadi
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "app.jobs.scheduler"]
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "0"
+    networks:
+      - smaug
+    depends_on:
+      api:
         condition: service_healthy
 
   nginx:

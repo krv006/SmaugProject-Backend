@@ -23,6 +23,16 @@ class AuditAction(StrEnum):
     GROUP_DELETED = "group.deleted"
     GROUP_MEMBER_ADDED = "group.member_added"
     GROUP_MEMBER_REMOVED = "group.member_removed"
+    DATASOURCE_CREATED = "datasource.created"
+    DATASOURCE_UPDATED = "datasource.updated"
+    DATASOURCE_DELETED = "datasource.deleted"
+    DATASOURCE_PERMISSIONS_CHANGED = "datasource.permissions_changed"
+    DATASOURCE_SYNC_REQUESTED = "datasource.sync_requested"
+    FILE_UPLOADED = "file.uploaded"
+    FILE_IMPORT_REQUESTED = "file.import_requested"
+    FILE_REPLACED = "file.replaced"
+    FILE_APPENDED = "file.appended"
+    FILE_DELETED = "file.deleted"
 
 
 def client_ip(request: Request | None) -> str | None:
