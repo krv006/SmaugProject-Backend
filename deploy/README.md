@@ -53,6 +53,10 @@ curl http://localhost:8000/api/v1/health
 
 Migratsiyalar `api` konteyneri ishga tushganda avtomatik bajariladi. Postgres va Redis tashqi portlarga ochilmaydi.
 
+### Reverse proxy
+
+Ilova mijoz yuborgan `X-Real-IP` header'iga ishonmaydi. Oldida nginx bo'lsa, `.env` da `FORWARDED_ALLOW_IPS` ga nginx manzilini yozing va nginx'da `proxy_set_header X-Forwarded-For $remote_addr;` bo'lsin. Aks holda barcha mijozlar bitta (proksi) IP bilan ko'rinadi. `*` qo'ymang: login limitini aylanib o'tish mumkin bo'lib qoladi.
+
 ### Server talablari
 
 Linux (Ubuntu 22.04+ yoki RHEL 8+), Docker 24+, kamida 4 vCPU, 8 GB RAM, 50 GB disk.

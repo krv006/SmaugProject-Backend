@@ -86,6 +86,24 @@ def test_login_rate_limit(client: TestClient, admin_token: str) -> None:
     assert int(resp.headers["Retry-After"]) > 0
 
 
+def test_login_rate_limit_ignores_client_ip_headers(client: TestClient, admin_token: str, db: Session) -> None:
+    # Mijoz yuborgan header'lar bilan limitni aylanib o'tib yoki audit IP'sini soxtalashtirib bo'lmaydi
+    for i in range(5):
+        client.post(
+            f"{API}/auth/login",
+            json={"email": ADMIN_EMAIL, "password": "bad"},
+            headers={"X-Real-IP": f"10.0.0.{i}", "X-Forwarded-For": f"10.0.1.{i}"},
+        )
+    resp = client.post(
+        f"{API}/auth/login",
+        json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD},
+        headers={"X-Real-IP": "10.0.0.99"},
+    )
+    assert resp.status_code == 429
+    ips = db.scalars(select(AuditLog.ip).where(AuditLog.action == "auth.login_failed")).all()
+    assert set(ips) == {"testclient"}
+
+
 def test_unauthenticated_request(client: TestClient) -> None:
     resp = client.get(f"{API}/me")
     assert resp.status_code == 401

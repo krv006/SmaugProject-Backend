@@ -28,11 +28,9 @@ class AuditAction(StrEnum):
 def client_ip(request: Request | None) -> str | None:
     if request is None:
         return None
-    # nginx orqasida haqiqiy IP X-Real-IP'da keladi
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip[:45]
-    return request.client.host if request.client else None
+    # Mijoz header'lariga ishonilmaydi: ularni istalgan kishi yozishi mumkin. Proksi orqasida uvicorn
+    # X-Forwarded-For'ni faqat FORWARDED_ALLOW_IPS dagi ishonchli manzillardan qabul qiladi.
+    return request.client.host[:45] if request.client else None
 
 
 def write_audit(
