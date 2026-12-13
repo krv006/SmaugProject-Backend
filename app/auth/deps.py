@@ -53,7 +53,9 @@ def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> User:
     token = request.cookies.get(ACCESS_COOKIE) or (credentials.credentials if credentials else None)
-    return user_from_token(db, token, "access")
+    user = user_from_token(db, token, "access")
+    request.state.user_id = str(user.id)  # so'rov logi uchun
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

@@ -113,9 +113,24 @@ Barcha yo'llar `/api/v1` prefiksi bilan.
 | GET, PATCH, DELETE | `/groups/{id}` | Guruh (a'zolari bilan) | Admin |
 | POST | `/groups/{id}/members` | A'zo qo'shish | Admin |
 | DELETE | `/groups/{id}/members/{user_id}` | A'zoni olib tashlash | Admin |
+| GET | `/audit-log` | Audit log: `user_id`, `action`, `entity_type`, `date_from`, `date_to`, `limit` (≤200), `offset` | Admin |
 | GET | `/health` | DB va Redis holati | Ochiq |
 
 Xato formati: `{"error": {"code": "AUTH_INVALID", "message": "...", "details": {}}}`
+
+## Loglar
+
+Ilova stdout'ga bitta qatorli JSON loglar yozadi. Har bir so'rov uchun `request_id`, `method`, `path` (query string'siz), `status`, `duration_ms`, `ip`, `user_id` yoziladi. Javobdagi `X-Request-ID` header'i shu `request_id` ga teng. Daraja: `LOG_LEVEL`.
+
+Tahlil qilish (fayl yoki stdin):
+
+```bash
+fastapi dev app/main.py > app.log 2>&1
+python -m app.core.log_parser app.log                    # xulosa: statuslar, IP'lar, sekin yo'llar
+python -m app.core.log_parser app.log --status 5xx --show
+python -m app.core.log_parser app.log --min-ms 500 --since 2026-12-13T09:00:00+05:00 --show
+docker compose -f deploy/docker-compose.yml logs --no-log-prefix api | python -m app.core.log_parser
+```
 
 ## Papka tuzilishi
 

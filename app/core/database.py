@@ -17,7 +17,10 @@ def _engine_kwargs(url: str) -> dict:
     return {"pool_pre_ping": True, "pool_size": 10, "max_overflow": 10}
 
 
-engine = create_engine(settings.DATABASE_URL, echo=settings.DB_ECHO, **_engine_kwargs(settings.DATABASE_URL))
+# hide_parameters: DB xatolari logga tushganda parametr qiymatlari (parol hash, email) yozilmaydi
+engine = create_engine(
+    settings.DATABASE_URL, echo=settings.DB_ECHO, hide_parameters=True, **_engine_kwargs(settings.DATABASE_URL)
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

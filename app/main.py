@@ -1,9 +1,11 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.errors import register_error_handlers
+from app.core.logs import log_requests, setup_logging
 from app.health.router import router as health_router
 from app.users.router import router as users_router
 
@@ -11,6 +13,7 @@ _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 
 
 def create_app() -> FastAPI:
+    setup_logging(settings.LOG_LEVEL)
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
@@ -43,9 +46,13 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         return response
 
+    # Oxirida qo'shiladi, shunda eng tashqi middleware bo'ladi va butun so'rovni o'lchaydi
+    app.middleware("http")(log_requests)
+
     app.include_router(health_router, prefix=settings.API_PREFIX)
     app.include_router(auth_router, prefix=settings.API_PREFIX)
     app.include_router(users_router, prefix=settings.API_PREFIX)
+    app.include_router(audit_router, prefix=settings.API_PREFIX)
     return app
 
 
