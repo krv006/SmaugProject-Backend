@@ -1,17 +1,65 @@
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_SECRET_KEY = "change-me-dev-secret-key-min-32-chars!!"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    # Umumiy
     PROJECT_NAME: str = "SmaugProject"
     VERSION: str = "0.1.0"
-    DEBUG: bool = True
+    ENV: Literal["dev", "staging", "production", "test"] = "dev"
     API_PREFIX: str = "/api/v1"
+    LOG_LEVEL: str = "INFO"
 
-    DATABASE_URL: str = "sqlite+aiosqlite:///./db.sqlite3"
+    # Metadata bazasi (PostgreSQL)
+    DATABASE_URL: str = "postgresql+psycopg://smaug:smaug@localhost:5432/smaug"
+    DB_ECHO: bool = False
 
-    CORS_ORIGINS: list[str] = ["*"]
+    # Redis (navbat, kesh, rate-limit). Bo'sh bo'lsa, rate-limit xotirada ishlaydi.
+    REDIS_URL: str | None = None
+
+    # Sirlar
+    SECRET_KEY: str = Field(default=_DEV_SECRET_KEY, min_length=32)
+    # AES-256-GCM kaliti: base64 (32 bayt). `python -m app.core.crypto` bilan generatsiya qilinadi.
+    ENCRYPTION_KEY: str | None = None
+
+    # Tokenlar
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    COOKIE_SECURE: bool = True
+
+    # Login himoyasi
+    LOGIN_MAX_ATTEMPTS: int = 5
+    LOGIN_BLOCK_MINUTES: int = 15
+    PASSWORD_MIN_LENGTH: int = 10
+
+    # CORS: faqat ilovaning o'z domeni
+    CORS_ORIGINS: list[str] = []
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENV == "production"
+
+    @model_validator(mode="after")
+    def _check_production_secrets(self) -> "Settings":
+        if self.is_production:
+            if self.SECRET_KEY == _DEV_SECRET_KEY:
+                raise ValueError("Production'da SECRET_KEY almashtirilishi shart")
+            if not self.COOKIE_SECURE:
+                raise ValueError("Production'da COOKIE_SECURE=true bo'lishi shart")
+        return self
 
 
-settings = Settings()
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

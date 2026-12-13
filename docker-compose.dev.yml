@@ -1,0 +1,23 @@
+# Lokal ishlab chiqish uchun faqat PostgreSQL va Redis.
+# Ishga tushirish: docker compose -f docker-compose.dev.yml up -d
+# API'ni lokal ishga tushiring: fastapi dev app/main.py
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: smaug
+      POSTGRES_PASSWORD: smaug
+      POSTGRES_DB: smaug
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata_dev:

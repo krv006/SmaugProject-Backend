@@ -1,0 +1,92 @@
+# SmaugProject — Backend
+
+BI platforma MVP backend'i: SQL bazalar va Excel/CSV fayllar ustida so'rov, vizualizatsiya va dashboard.
+**FastAPI · SQLAlchemy 2.0 · Alembic · PostgreSQL · Redis**
+
+To'liq texnik topshiriq (TZ) `api-docs` branch'ida: `docs/` papkasi.
+
+## Holat
+
+| Bosqich | Mazmuni | Holat |
+|---|---|---|
+| 1. Poydevor | Config, metadata DB, Alembic, auth (JWT + cookie), rollar, users/groups, audit log, Docker | ✅ |
+| 2. Ma'lumot | SQL ulanishlar, sxema sync, fayl yuklash (DuckDB) | ⏳ |
+| 3. So'rovlar | SQL muharriri, validator, query builder, grafiklar | ⏳ |
+| 4. Dashboard | Grid, filtrlar, kolleksiya ruxsatlari, eksport | ⏳ |
+
+## Lokal ishga tushirish
+
+```powershell
+# 1. Virtual muhit va paketlar
+py -3.13 -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
+
+# 2. Sozlamalar
+copy .env.example .env
+
+# 3. PostgreSQL va Redis (Docker Desktop yoqilgan bo'lishi kerak)
+docker compose -f docker-compose.dev.yml up -d
+
+# 4. Migratsiyalar va server
+.venv\Scripts\alembic upgrade head
+.venv\Scripts\fastapi dev app/main.py
+```
+
+Swagger: http://127.0.0.1:8000/docs. Birinchi ochilishda `POST /api/v1/setup` bilan tashkilot va birinchi Admin yaratiladi.
+
+## Production (Docker Compose)
+
+```bash
+cp .env.example .env   # SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD ni o'zgartiring; ENV=production, COOKIE_SECURE=true
+docker compose up -d --build
+```
+
+Migratsiyalar konteyner ishga tushganda avtomatik bajariladi.
+
+## Tekshiruvlar
+
+```powershell
+.venv\Scripts\pytest
+.venv\Scripts\ruff check .
+.venv\Scripts\ruff format --check .
+.venv\Scripts\mypy app
+```
+
+Shu tekshiruvlar GitHub Actions'da (`.github/workflows/ci.yml`) PostgreSQL bilan ham ishlaydi.
+
+## API (1-bosqich)
+
+Barcha yo'llar `/api/v1` prefiksi bilan.
+
+| Metod | Yo'l | Vazifasi | Rol |
+|---|---|---|---|
+| GET | `/setup/status` | Setup kerakmi | Ochiq |
+| POST | `/setup` | Tashkilot + birinchi Admin | Ochiq (faqat bir marta) |
+| POST | `/auth/login` | Login, access + refresh token (httpOnly cookie) | Ochiq |
+| POST | `/auth/refresh` | Tokenni yangilash | Refresh cookie |
+| POST | `/auth/logout` | Chiqish, barcha tokenlarni bekor qilish | Hamma |
+| GET, PATCH | `/me` | Joriy foydalanuvchi | Hamma |
+| GET, POST | `/users` | Foydalanuvchilar ro'yxati, yaratish | Admin |
+| GET, PATCH, DELETE | `/users/{id}` | Ko'rish, tahrirlash (rol, parol tiklash), faolsizlantirish | Admin |
+| GET, POST | `/groups` | Guruhlar | Admin |
+| GET, PATCH, DELETE | `/groups/{id}` | Guruh (a'zolari bilan) | Admin |
+| POST | `/groups/{id}/members` | A'zo qo'shish | Admin |
+| DELETE | `/groups/{id}/members/{user_id}` | A'zoni olib tashlash | Admin |
+| GET | `/health` | DB va Redis holati | Ochiq |
+
+Xato formati: `{"error": {"code": "AUTH_INVALID", "message": "...", "details": {}}}`
+
+## Papka tuzilishi
+
+```text
+app/
+├── core/          # config, database, security (argon2, JWT), crypto (AES-GCM), errors
+├── db/            # Base, mixin'lar, barcha modellar (Alembic uchun)
+├── auth/          # setup, login, refresh, logout, me, rate-limit, rol tekshiruvi
+├── users/         # foydalanuvchilar va guruhlar
+├── collections/   # kolleksiyalar (modellar; API 4-bosqichda)
+├── audit/         # audit log
+└── health/        # /health
+alembic/           # migratsiyalar
+tests/             # pytest
+```
