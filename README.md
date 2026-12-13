@@ -11,7 +11,7 @@ To'liq texnik topshiriq (TZ) `api-docs` branch'ida: `docs/` papkasi.
 |---|---|---|
 | 1. Poydevor | Config, metadata DB, Alembic, auth (JWT + cookie), rollar, users/groups, audit log, Docker | ✅ |
 | 2. Ma'lumot | SQL ulanishlar (PostgreSQL, MySQL, MSSQL), sxema sync, skanerlash, fayl yuklash (DuckDB), worker + scheduler | ✅ |
-| 3. So'rovlar | SQL muharriri, validator, query builder, grafiklar | ⏳ |
+| 3. So'rovlar | SQL muharriri, validator, query builder, kesh, tarix, saqlangan so'rovlar va grafik sozlamalari (backend; UI frontend jamoasida) | ✅ |
 | 4. Dashboard | Grid, filtrlar, kolleksiya ruxsatlari, eksport | ⏳ |
 
 ## Makefile (Linux)
@@ -122,7 +122,7 @@ Barcha yo'llar `/api/v1` prefiksi bilan. To'liq hujjat `api-docs` branch'ida: [d
 | GET | `/data-sources/{id}/schema` | Sxema → jadval → ustun daraxti | Analyst+ |
 | GET, PUT | `/data-sources/{id}/permissions` | Guruhlarga `none` / `query_builder` / `sql` | Admin |
 | GET | `/tables/{id}/preview` | Birinchi 100 qator + ustun statistikasi | Analyst+ |
-| GET | `/columns/{id}/values` | Filtr uchun keshlangan qiymatlar | Hamma |
+| GET | `/columns/{id}/values` | Filtr uchun keshlangan qiymatlar | Analyst+ |
 | POST | `/files/upload` | Fayl yuklash (.csv, .tsv, .xlsx, .xls, 200 MB gacha) | Analyst+ |
 | GET | `/files`, `/files/{id}` | Fayllar va import holati | Analyst+ |
 | GET | `/files/{id}/inspect` | Varaqlar, preview, aniqlangan turlar | Analyst+ |
@@ -130,6 +130,13 @@ Barcha yo'llar `/api/v1` prefiksi bilan. To'liq hujjat `api-docs` branch'ida: [d
 | POST | `/files/{id}/replace`, `/files/{id}/append` | Jadvalni almashtirish / qatorlar qo'shish → 202 | Analyst+ (egasi) |
 | DELETE | `/files/{id}` | Jadval va faylni o'chirish | Analyst+ (egasi) |
 | GET | `/jobs/{id}` | Background vazifa holati | Egasi yoki Admin |
+| POST | `/query/run` | SQL yoki builder so'rovini bajarish | Analyst+ (`sql` / `query_builder`) |
+| POST | `/query/compile` | `query_spec` dan SQL (bajarilmaydi) | Analyst+ |
+| POST | `/query/{execution_id}/cancel` | Bajarilayotgan so'rovni to'xtatish | Egasi yoki Admin |
+| GET | `/query/history` | O'zining oxirgi 100 so'rovi | Analyst+ |
+| GET, POST | `/questions` | Saqlangan so'rovlar | Hamma / Analyst+ |
+| GET, PATCH, DELETE | `/questions/{id}` | Ko'rish, tahrirlash, o'chirish | Ruxsatga qarab |
+| POST | `/questions/{id}/results` | Saqlangan so'rov natijasi (kesh bilan) | Ruxsatga qarab |
 
 Xato formati: `{"error": {"code": "AUTH_INVALID", "message": "...", "details": {}}}`
 
@@ -160,6 +167,8 @@ app/
 ├── datasources/   # manbalar: drayverlar, read-only tekshiruvi, sxema sync, skanerlash, ruxsatlar
 ├── files/         # yuklash, o'qish/tozalash (CSV, XLSX, XLS), DuckDB importi
 ├── jobs/          # Job modeli, RQ vazifalari, scheduler
+├── query/         # SQL validator, query builder kompilyatori, bajarish, kesh, tarix
+├── questions/     # saqlangan so'rovlar va ularga ruxsat
 └── health/        # /health
 alembic/           # migratsiyalar
 deploy/            # Dockerfile, docker-compose (prod + dev), nginx, certbot, entrypoint, .env.example

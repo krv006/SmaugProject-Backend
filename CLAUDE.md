@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-SmaugProject backend: BI platforma MVP (FastAPI, sync SQLAlchemy 2.0, Alembic, PostgreSQL, Redis). 1-bosqich (auth, users/groups, audit, loglar) va 2-bosqich (ma'lumot manbalari, fayllar, worker) tayyor. So'rovlar va dashboardlar hali yozilmagan; bosqichlar jadvali `README.md` da. To'liq TZ `main` da emas: `git show origin/api-docs:docs/TZ.md`.
+SmaugProject backend: BI platforma MVP (FastAPI, sync SQLAlchemy 2.0, Alembic, PostgreSQL, Redis). 1-bosqich (auth, users/groups, audit, loglar), 2-bosqich (ma'lumot manbalari, fayllar, worker) va 3-bosqich (so'rovlar, saqlangan so'rovlar) tayyor. Dashboardlar va kolleksiya API'si hali yozilmagan; UI alohida jamoada; bosqichlar jadvali `README.md` da. To'liq TZ `main` da emas: `git show origin/api-docs:docs/TZ.md`.
 
 Koddagi izohlar va foydalanuvchiga qaytadigan xabarlar o'zbek tilida yoziladi.
 
@@ -41,6 +41,8 @@ Modullar mavzu bo'yicha (`app/auth/`, `app/users/`, `app/audit/`, …): har biri
 - **Background vazifalar:** `app/jobs/`. Endpoint `create_job(...)` qiladi, `commit` dan keyin `enqueue(job.id)`; javob 202 va `job_id`. Vazifa kodi `app/jobs/tasks.py` da, o'z sessiyasini `database.SessionLocal()` orqali ochadi. `REDIS_URL` bo'sh bo'lsa (testlar, lokal) vazifa so'rovning o'zida bajariladi. Worker jarayoni `app.db.models` ni import qilishi shart (FK'lar uchun).
 - **Manbalar:** drayver URL'i va read-only sessiya `app/datasources/drivers.py` da; engine'lar `get_engine(ds)` bilan keshlanadi, manba o'zgarsa `dispose_engine`. Ulanish xatosi `classify_error` orqali `reason` ga aylanadi. Parol `secret_encrypted` da AES-GCM bilan, API javobida hech qachon qaytmaydi. Kirish darajasi `access_level()` (Admin: sql, Analyst: guruh ruxsati, fayllar manbasida doim sql, Viewer: none).
 - **Fayllar:** har bir import qilingan jadval alohida DuckDB faylida (`storage/duckdb/{file_id}.duckdb`, jadval nomi `data`), TZ'dagi bitta `files.duckdb` emas: DuckDB'ga yozish paytida boshqa jarayon o'qiy olmaydi. Faqat worker yozadi, API `read_only=True` bilan ochadi; yangilash vaqtinchalik faylni `os.replace` bilan almashtiradi. Testlar `tests/test_datasources.py` da tashqi baza o'rniga SQLite faylni `drivers.build_url` ni almashtirib ishlatadi.
+- **So'rovlar:** oqim `app/query/service.py` da: tayyorlash (`prepare_sql` / `prepare_builder`), keyin `run` (kesh, `QueryExecution` logi, bajarish). Bazaga foydalanuvchining xom SQL'i hech qachon yuborilmaydi, faqat `validator.py` daraxtidan qayta yig'ilgani: yangi kirish yo'li qo'shsangiz, shu yo'ldan o'tsin. Builder qiymatlari faqat bind parametr. DuckDB'da foydalanuvchi SQL'i faqat `executor.py` sandbox'ida (`enable_external_access=false`) bajariladi. Kesh va to'xtatish bayrog'i `app/query/store.py` da (Redis yoki xotira). SQLite testlari PostgreSQL'ga xos xatti-harakatni (cancel, `median`, sana qadami) tekshirmaydi.
+- **Saqlangan so'rov ruxsati:** `app/questions/service.py` (`can_view`, `can_edit`). Manba ruxsati yo'q foydalanuvchiga SQL, `query_spec` va baza xatosi matni ko'rsatilmaydi (`show_sql`).
 - **Mijoz IP'si:** faqat `request.client.host`. `X-Real-IP`/`X-Forwarded-For` ni qo'lda o'qimang: login limiti shu IP'ga tayanadi. Proksi ishonchi `FORWARDED_ALLOW_IPS` orqali sozlanadi.
 
 ## API hujjati

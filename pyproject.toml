@@ -18,6 +18,8 @@ ignore = ["B008", "S101", "S105", "S106"]
 # DuckDB so'rovlari faqat tozalangan va qo'shtirnoqqa olingan ustun nomlaridan yasaladi (_q, _lit);
 # foydalanuvchi qiymatlari SQL'ga tushmaydi
 "app/files/importer.py" = ["S608"]
+# ATTACH va CREATE VIEW: yo'l va nomlar metadata'dan olinib qo'shtirnoqqa olinadi (_literal, _quote)
+"app/query/executor.py" = ["S608"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

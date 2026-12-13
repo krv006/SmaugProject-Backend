@@ -6,6 +6,8 @@ from app.datasources.models import DataSource, DataSourcePermission, DbColumn, D
 from app.db.base import Base
 from app.files.models import UploadedFile
 from app.jobs.models import Job
+from app.query.models import QueryExecution
+from app.questions.models import Question
 from app.users.models import Group, GroupMember, Organization, User
 
 __all__ = [
@@ -21,6 +23,8 @@ __all__ = [
     "GroupMember",
     "Job",
     "Organization",
+    "QueryExecution",
+    "Question",
     "UploadedFile",
     "User",
 ]

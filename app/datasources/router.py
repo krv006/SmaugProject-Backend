@@ -383,6 +383,11 @@ def preview_table(table_id: uuid.UUID, user: AnalystUser, db: DbSession) -> Tabl
 
 @router.get("/columns/{column_id}/values", response_model=ColumnValuesOut, tags=["tables"])
 def column_values(column_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ColumnValuesOut:
-    """Dashboard filtrlari uchun keshlangan noyob qiymatlar (kuniga bir marta yangilanadi)."""
+    """Filtr qiymatlari uchun keshlangan noyob qiymatlar (kuniga bir marta yangilanadi).
+
+    Manbaga ruxsat talab qilinadi: aks holda istalgan foydalanuvchi istalgan ustun qiymatlarini o'qiy oladi.
+    """
     col = get_column(db, user.org_id, column_id)
+    _, ds = get_table(db, user.org_id, col.table_id)
+    require_access(db, user, ds, AccessLevel.QUERY_BUILDER)
     return ColumnValuesOut(column_id=col.id, values=col.cached_values)

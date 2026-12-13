@@ -223,8 +223,8 @@ def test_viewer_has_no_direct_access(client: TestClient, admin_token: str, sourc
         for c in t["columns"]
         if c["name"] == "city"
     )
-    # Filtr qiymatlari hamma uchun (dashboard filtrlari)
-    assert client.get(f"{API}/columns/{city['id']}/values", headers=auth_header(token)).status_code == 200
+    # Ustun qiymatlari ham manba ma'lumoti: ruxsatsiz berilmaydi
+    assert client.get(f"{API}/columns/{city['id']}/values", headers=auth_header(token)).status_code == 403
 
 
 def test_delete_source(client: TestClient, admin_token: str, source_db: Path) -> None:

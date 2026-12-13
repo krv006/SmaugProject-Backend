@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     SYNC_INTERVAL_MINUTES: int = Field(default=60, ge=5)
     SCAN_INTERVAL_HOURS: int = Field(default=24, ge=1)
 
+    # So'rovlar
+    TIMEZONE: str = "Asia/Tashkent"  # "bu oy", "oxirgi N kun" shu vaqt bo'yicha
+    QUERY_CACHE_TTL: int = Field(default=600, ge=0)  # soniya, 0: keshlanmaydi
+    DUCKDB_MEMORY_LIMIT: str = "1GB"  # bitta so'rov uchun
+    DUCKDB_THREADS: int = Field(default=4, ge=1)
+
     @property
     def is_production(self) -> bool:
         return self.ENV == "production"

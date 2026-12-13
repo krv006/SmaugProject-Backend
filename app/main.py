@@ -10,6 +10,8 @@ from app.datasources.router import router as datasources_router
 from app.files.router import router as files_router
 from app.health.router import router as health_router
 from app.jobs.router import router as jobs_router
+from app.query.router import router as query_router
+from app.questions.router import router as questions_router
 from app.users.router import router as users_router
 
 _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
@@ -63,6 +65,8 @@ def create_app() -> FastAPI:
     app.include_router(datasources_router, prefix=settings.API_PREFIX)
     app.include_router(files_router, prefix=settings.API_PREFIX)
     app.include_router(jobs_router, prefix=settings.API_PREFIX)
+    app.include_router(query_router, prefix=settings.API_PREFIX)
+    app.include_router(questions_router, prefix=settings.API_PREFIX)
     return app
 
 

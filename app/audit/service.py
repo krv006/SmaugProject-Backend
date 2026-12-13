@@ -33,6 +33,9 @@ class AuditAction(StrEnum):
     FILE_REPLACED = "file.replaced"
     FILE_APPENDED = "file.appended"
     FILE_DELETED = "file.deleted"
+    QUESTION_CREATED = "question.created"
+    QUESTION_UPDATED = "question.updated"
+    QUESTION_DELETED = "question.deleted"
 
 
 def client_ip(request: Request | None) -> str | None:
