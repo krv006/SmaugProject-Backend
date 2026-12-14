@@ -151,6 +151,17 @@ COOKIE_SAMESITE=none
 
 `COOKIE_SAMESITE=none` siz brauzer login cookie'sini boshqa saytdan yubormaydi. Frontend `fetch(..., {credentials: "include"})` ishlatishi kerak. O'zgarishdan keyin `make up` (yoki `docker compose ... up -d api`).
 
+### Sinov bazasi (demo-db)
+
+BI'ni sinash uchun alohida PostgreSQL, "mebel do'koni" ma'lumotlari bilan: 3 sxema (`public`, `hr`, `marketing`), 11 jadval va 2 view, ~21 ming buyurtma (2024-yildan). Internetga ochilmaydi: faqat smaug tarmog'ida va serverda `127.0.0.1:5433`.
+
+```bash
+docker compose -f deploy/demo-db/docker-compose.yml up -d     # asosiy stack ishlab turganda
+docker compose -f deploy/demo-db/docker-compose.yml down -v    # o'chirish (ma'lumot ham)
+```
+
+BI'da manba: host `demo-db`, port `5432`, baza `demo`, foydalanuvchi `postgres`, parol `1`. Faqat sinov uchun: production'da read-only foydalanuvchi ishlating.
+
 ### Worker va scheduler
 
 `worker` (RQ) sxema sinxronizatsiyasi, skanerlash va fayl importini bajaradi; DuckDB fayllariga faqat u yozadi. `scheduler` har daqiqada tekshirib, har soatlik sync va kunlik skanerlash vazifalarini navbatga qo'yadi. Ikkalasi API bilan bitta image'dan ishlaydi (`RUN_MIGRATIONS=0`: migratsiyani faqat `api` bajaradi). Worker ishlamasa `/health` 503 qaytaradi (`checks.worker = error`). Loglar: `make logs s=worker`.
