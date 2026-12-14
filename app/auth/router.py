@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import func, select
@@ -21,26 +22,32 @@ _REFRESH_PATH = f"{settings.API_PREFIX}/auth"
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
+def _cookie_options() -> dict[str, Any]:
+    return {"httponly": True, "secure": settings.COOKIE_SECURE, "samesite": settings.COOKIE_SAMESITE}
+
+
+def _partition_last_cookie(response: Response) -> None:
+    """SameSite=None (frontend boshqa saytda) bo'lsa cookie Partitioned (CHIPS) qilinadi: brauzer third-party
+    cookie'larni bloklaganda ham saqlaydi, lekin faqat shu frontend sahifasi uchun. Python 3.14 gacha
+    `http.cookies` bu atributni bilmaydi, shuning uchun sarlavhaga qo'lda qo'shiladi."""
+    if settings.COOKIE_SAMESITE != "none":
+        return
+    name, value = response.raw_headers[-1]
+    if name == b"set-cookie" and b"partitioned" not in value.lower():
+        response.raw_headers[-1] = (name, value + b"; Partitioned")
+
+
+def _set_cookie(response: Response, key: str, value: str, *, max_age: int, path: str) -> None:
+    response.set_cookie(key, value, max_age=max_age, path=path, **_cookie_options())
+    _partition_last_cookie(response)
+
+
 def _set_auth_cookies(response: Response, user: User) -> str:
     access = create_token(user.id, "access", user.token_version)
     refresh = create_token(user.id, "refresh", user.token_version)
-    response.set_cookie(
-        ACCESS_COOKIE,
-        access,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/",
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
-    )
-    response.set_cookie(
-        REFRESH_COOKIE,
-        refresh,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-        path=_REFRESH_PATH,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
+    _set_cookie(response, ACCESS_COOKIE, access, max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60, path="/")
+    _set_cookie(
+        response, REFRESH_COOKIE, refresh, max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400, path=_REFRESH_PATH
     )
     return access
 
@@ -129,9 +136,8 @@ def logout(request: Request, response: Response, user: CurrentUser, db: DbSessio
     db.commit()
     response.status_code = status.HTTP_204_NO_CONTENT
     for name, path in ((ACCESS_COOKIE, "/"), (REFRESH_COOKIE, _REFRESH_PATH)):
-        response.delete_cookie(
-            name, path=path, httponly=True, secure=settings.COOKIE_SECURE, samesite=settings.COOKIE_SAMESITE
-        )
+        response.delete_cookie(name, path=path, **_cookie_options())
+        _partition_last_cookie(response)
     return response
 
 

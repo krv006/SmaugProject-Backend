@@ -149,7 +149,7 @@ CORS_ORIGINS=["https://smart.thesofmebel.uz","https://app.vercel.app"]
 COOKIE_SAMESITE=none
 ```
 
-`COOKIE_SAMESITE=none` siz brauzer login cookie'sini boshqa saytdan yubormaydi. Frontend `fetch(..., {credentials: "include"})` ishlatishi kerak. O'zgarishdan keyin `make up` (yoki `docker compose ... up -d api`).
+`COOKIE_SAMESITE=none` siz brauzer login cookie'sini boshqa saytdan yubormaydi. Bu rejimda cookie `Partitioned` (CHIPS) bo'ladi: Chrome third-party cookie'larni bloklaganda ham uni faqat shu frontend uchun saqlaydi. Eng ishonchli yo'l baribir frontend va API'ni bitta domenda ishlatish (masalan, Vercel `rewrites` bilan `/api` ni shu serverga yo'naltirish). Frontend `fetch(..., {credentials: "include"})` ishlatishi kerak. O'zgarishdan keyin `make up` (yoki `docker compose ... up -d api`).
 
 ### Sinov bazasi (demo-db)
 

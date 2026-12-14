@@ -25,6 +25,8 @@ def test_setup_flow(client: TestClient, db: Session) -> None:
     assert body["user"]["email"] == "boss@smaug.uz"  # email kichik harfga o'tadi
     assert "access_token" in resp.cookies
     assert "refresh_token" in resp.cookies
+    # Standart (frontend shu domenda): SameSite=strict, Partitioned yo'q
+    assert all("SameSite=strict" in h and "Partitioned" not in h for h in resp.headers.get_list("set-cookie"))
 
     assert client.get(f"{API}/setup/status").json() == {"needs_setup": False}
     # Shaxsiy kolleksiya yaratilgan

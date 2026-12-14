@@ -99,4 +99,12 @@ def test_cross_site_cookies(client: TestClient, monkeypatch: pytest.MonkeyPatch)
     assert resp.status_code == 201
     cookies = resp.headers.get_list("set-cookie")
     assert len(cookies) == 2
-    assert all("SameSite=none" in h and "Secure" in h for h in cookies)
+    assert all("SameSite=none" in h and "Secure" in h and "Partitioned" in h for h in cookies)
+
+    # Chiqishda ham xuddi shu atributlar bilan o'chiriladi (aks holda Partitioned cookie qoladi)
+    token = resp.json()["access_token"]
+    out = client.post(f"{API}/auth/logout", headers={"Authorization": f"Bearer {token}"})
+    assert out.status_code == 204
+    deleted = out.headers.get_list("set-cookie")
+    assert len(deleted) == 2
+    assert all("Partitioned" in h and "Max-Age=0" in h for h in deleted)
