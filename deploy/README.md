@@ -162,6 +162,8 @@ docker compose -f deploy/demo-db/docker-compose.yml down -v    # o'chirish (ma'l
 
 BI'da manba: host `demo-db`, port `5432`, baza `demo`, foydalanuvchi `postgres`, parol `1`. Faqat sinov uchun: production'da read-only foydalanuvchi ishlating.
 
+Tayyor 30 ta savol va 3 ta dashboardni bitta buyruq bilan qo'shish, jadvallar va grafiklar qo'llanmasi: [demo-db/README.md](demo-db/README.md).
+
 ### Worker va scheduler
 
 `worker` (RQ) sxema sinxronizatsiyasi, skanerlash va fayl importini bajaradi; DuckDB fayllariga faqat u yozadi. `scheduler` har daqiqada tekshirib, har soatlik sync va kunlik skanerlash vazifalarini navbatga qo'yadi. Ikkalasi API bilan bitta image'dan ishlaydi (`RUN_MIGRATIONS=0`: migratsiyani faqat `api` bajaradi). Worker ishlamasa `/health` 503 qaytaradi (`checks.worker = error`). Loglar: `make logs s=worker`.
