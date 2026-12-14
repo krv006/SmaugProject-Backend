@@ -140,6 +140,17 @@ Yangilash ham avtomatik: certbot har 12 soatda `renew` qiladi, nginx o'zgarishni
 
 Talablar: `DOMAIN` ning DNS A yozuvi shu serverga qaratilgan, 80 va 443 portlar ochiq, serverda boshqa nginx/apache bu portlarni band qilmagan. Holatni ko'rish: `make logs s=certbot`, `make logs s=nginx`, `make ssl`. Sinov uchun `CERTBOT_STAGING=1` (Let's Encrypt limitlariga tushmaydi, brauzer ishonmaydi).
 
+### Frontend boshqa domenda
+
+Frontend alohida saytda bo'lsa (masalan, `https://app.vercel.app`), `deploy/.env` da:
+
+```bash
+CORS_ORIGINS=["https://smart.thesofmebel.uz","https://app.vercel.app"]
+COOKIE_SAMESITE=none
+```
+
+`COOKIE_SAMESITE=none` siz brauzer login cookie'sini boshqa saytdan yubormaydi. Frontend `fetch(..., {credentials: "include"})` ishlatishi kerak. O'zgarishdan keyin `make up` (yoki `docker compose ... up -d api`).
+
 ### Worker va scheduler
 
 `worker` (RQ) sxema sinxronizatsiyasi, skanerlash va fayl importini bajaradi; DuckDB fayllariga faqat u yozadi. `scheduler` har daqiqada tekshirib, har soatlik sync va kunlik skanerlash vazifalarini navbatga qo'yadi. Ikkalasi API bilan bitta image'dan ishlaydi (`RUN_MIGRATIONS=0`: migratsiyani faqat `api` bajaradi). Worker ishlamasa `/health` 503 qaytaradi (`checks.worker = error`). Loglar: `make logs s=worker`.

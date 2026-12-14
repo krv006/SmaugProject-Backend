@@ -31,7 +31,7 @@ def _set_auth_cookies(response: Response, user: User) -> str:
         path="/",
         httponly=True,
         secure=settings.COOKIE_SECURE,
-        samesite="strict",
+        samesite=settings.COOKIE_SAMESITE,
     )
     response.set_cookie(
         REFRESH_COOKIE,
@@ -40,7 +40,7 @@ def _set_auth_cookies(response: Response, user: User) -> str:
         path=_REFRESH_PATH,
         httponly=True,
         secure=settings.COOKIE_SECURE,
-        samesite="strict",
+        samesite=settings.COOKIE_SAMESITE,
     )
     return access
 
@@ -129,7 +129,9 @@ def logout(request: Request, response: Response, user: CurrentUser, db: DbSessio
     db.commit()
     response.status_code = status.HTTP_204_NO_CONTENT
     for name, path in ((ACCESS_COOKIE, "/"), (REFRESH_COOKIE, _REFRESH_PATH)):
-        response.delete_cookie(name, path=path, httponly=True, secure=settings.COOKIE_SECURE, samesite="strict")
+        response.delete_cookie(
+            name, path=path, httponly=True, secure=settings.COOKIE_SECURE, samesite=settings.COOKIE_SAMESITE
+        )
     return response
 
 

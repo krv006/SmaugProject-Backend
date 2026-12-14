@@ -56,3 +56,47 @@ def test_encryption_roundtrip() -> None:
     tampered = token[:-4] + ("AAAA" if not token.endswith("AAAA") else "BBBB")
     with pytest.raises((InvalidTag, ValueError)):
         crypto.decrypt(tampered)
+
+
+def test_cookie_samesite_none_requires_secure() -> None:
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError, match="COOKIE_SAMESITE"):
+        Settings(COOKIE_SAMESITE="none", COOKIE_SECURE=False)
+    assert Settings(COOKIE_SAMESITE="none", COOKIE_SECURE=True).COOKIE_SAMESITE == "none"
+
+
+def test_cors_preflight(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Frontend boshqa saytda: faqat ro'yxatdagi origin'ga ruxsat."""
+    from app.core.config import settings
+    from app.main import create_app
+
+    front = "https://front.example.app"
+    monkeypatch.setattr(settings, "CORS_ORIGINS", [front])
+    with TestClient(create_app()) as c:
+        pre = c.options(f"{API}/auth/login", headers={"Origin": front, "Access-Control-Request-Method": "POST"})
+        assert pre.status_code == 200
+        assert pre.headers["access-control-allow-origin"] == front
+        assert pre.headers["access-control-allow-credentials"] == "true"
+
+        other = c.options(
+            f"{API}/auth/login", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"}
+        )
+        assert other.status_code == 400
+
+
+def test_cross_site_cookies(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "COOKIE_SAMESITE", "none")
+    monkeypatch.setattr(settings, "COOKIE_SECURE", True)
+    resp = client.post(
+        f"{API}/setup",
+        json={"organization_name": "S", "email": "a@s.uz", "full_name": "A", "password": "long-password-1"},
+    )
+    assert resp.status_code == 201
+    cookies = resp.headers.get_list("set-cookie")
+    assert len(cookies) == 2
+    assert all("SameSite=none" in h and "Secure" in h for h in cookies)

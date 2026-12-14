@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     COOKIE_SECURE: bool = True
+    # Frontend boshqa saytda (masalan, *.vercel.app) bo'lsa "none": aks holda brauzer cookie'ni yubormaydi
+    COOKIE_SAMESITE: Literal["strict", "lax", "none"] = "strict"
 
     # Login himoyasi
     LOGIN_MAX_ATTEMPTS: int = 5
@@ -64,6 +66,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_production_secrets(self) -> "Settings":
+        if self.COOKIE_SAMESITE == "none" and not self.COOKIE_SECURE:
+            raise ValueError("COOKIE_SAMESITE=none faqat COOKIE_SECURE=true bilan ishlaydi")
         if self.is_production:
             if self.SECRET_KEY == _DEV_SECRET_KEY:
                 raise ValueError("Production'da SECRET_KEY almashtirilishi shart")
