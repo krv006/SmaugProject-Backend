@@ -23,6 +23,8 @@ API mijozlari (skript, Swagger) cookie o'rniga `Authorization: Bearer <access_to
 3. Lokalda frontend va API bir xil host nomida bo'lsin (ikkalasi `localhost`). `localhost` va `127.0.0.1` aralashsa, `SameSite=Strict` cookie yuborilmaydi.
 4. Boshqa origin'dan ishlansa, u `CORS_ORIGINS` da bo'lishi kerak.
 
+Lokal frontendni serverga ulash (Vite proxy yoki Bearer token, kod namunalari bilan): [FRONTEND.md](FRONTEND.md).
+
 Rol, parol o'zgarsa, foydalanuvchi faolsizlantirilsa yoki logout qilsa, uning **barcha** tokenlari bekor bo'ladi.
 
 ## Rollar
