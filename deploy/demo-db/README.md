@@ -94,22 +94,30 @@ Agregat ustuni nomi `func_ustun` ko'rinishida bo'ladi: `sum_revenue`, `avg_salar
 | **Mahsulotlar va mijozlar** | Kategoriyalar, material, top mahsulotlar, segment, to'lov turlari, yangi mijozlar, yosh, pivot, top mijozlar, kam qoldiq | Yo'q |
 | **Trendlar va operatsiyalar** | Tushum va foyda, yillar solishtiruvi, o'rtacha chek, statuslar, qaytarishlar, hafta kunlari, kanallar, maosh, marketing | Yo'q |
 
-## viz_settings (frontend uchun kelishuv)
+## viz_settings (frontend formati)
 
-Backend `viz_settings` ni talqin qilmaydi, frontend o'qiydi. Seed savollarda shu kalitlar ishlatilgan:
+Backend `viz_settings` ni talqin qilmaydi, uni frontend (smaug-front) o'z sxemasi bilan tekshiradi. Sxemaga mos kelmasa, frontend grafik o'rniga jadval ko'rsatadi ("Saved visualization settings are invalid"). Seed skript qisqa yozuvni `frontend_settings()` bilan shu formatga o'giradi:
 
 ```json
 {
-  "x": "day",                       // X o'qi (bar/line/area/pie: kategoriya yoki sana ustuni)
-  "y": ["sum_revenue", "foyda"],    // son ustunlari (bir nechta: bir nechta chiziq/ustun)
-  "series": "kanal",                // stacked_bar va ko'p chiziqli line: seriya ustuni
-  "horizontal": true,               // gorizontal bar
-  "donut": true,                    // pie -> donut
-  "format": {"suffix": " so'm", "compact": true},   // son formati (1,2 mln so'm)
-  "pivot": {"rows": "hudud", "columns": "kategoriya", "values": "tushum"},
-  "hidden": ["kun_raqami"],         // ko'rsatilmaydigan ustunlar
-  "conditional": [{"column": "qoldiq", "op": "eq", "value": 0, "color": "red"}]
+  "version": 1,
+  "variant": "stacked_bar",
+  "mapping": {
+    "x": {"name": "hudud"},
+    "measures": [{"name": "tushum"}],
+    "series": {"name": "kanal"}
+  },
+  "display": {"legend": true, "legendPosition": "bottom", "percentages": false},
+  "format": {"decimals": 0, "compact": true, "suffix": " so'm"},
+  "table": []
 }
 ```
 
-`series` bilan kelgan natija uzun formatda (`x, series, y` qatorlari): frontend uni seriyalarga ajratib chizadi.
+| Maydon | Qiymatlar |
+|---|---|
+| `variant` | `table`, `kpi`, `vertical`/`horizontal` (`viz_type: bar`), `stacked_bar`, `line`, `area`, `pie`/`donut` (`viz_type: pie`), `pivot`. `viz_type` ga mos bo'lishi shart |
+| `mapping` | `x`, `measures` (16 tagacha), `series`, `pivotColumn`, `comparison`: har biri `{"name": "ustun"}` |
+| `format` | `decimals` (0–12), `style` (`decimal`/`percent`), `compact`, `prefix`, `suffix`, `date` (`short`/`medium`/`iso`) |
+| `table` | `[{"field": {"name"}, "hidden", "label", "align", "rule": {"operator": "gte"/"lte", "value"}}]` |
+
+Avvalgi versiya bilan yaratilgan savollar skript qayta ishga tushirilganda shu formatga yangilanadi.

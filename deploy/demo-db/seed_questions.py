@@ -30,9 +30,10 @@ SOM = {"suffix": " so'm", "compact": True}
 
 # ---------------------------------------------------------------- Savollar
 #
-# viz_settings (frontend uchun kelishuv, backend talqin qilmaydi):
+# viz_settings qisqa yozuvi (frontend_settings() uni frontend formatiga o'giradi):
 #   x: X o'qi ustuni, y: son ustunlari, series: seriya (stacked_bar, ko'p chiziqli line),
-#   horizontal: gorizontal bar, format: son formati, pivot: {rows, columns, values}.
+#   horizontal: gorizontal bar, donut, format: son formati, pivot: {rows, columns, values},
+#   hidden: yashirin ustunlar, conditional: jadvalda qiymat <= N bo'lsa ajratish.
 # Builder savollarda "table" jadval nomi (sxema.jadval), SQL savollarda "sql".
 
 Q: list[dict[str, Any]] = [
@@ -500,6 +501,48 @@ DASHBOARDS: list[dict[str, Any]] = [
 # ---------------------------------------------------------------- Ishga tushirish
 
 
+def frontend_settings(viz_type: str, short: dict[str, Any]) -> dict[str, Any]:
+    """Qisqa yozuvni frontend formatiga o'giradi (smaug-front: version 1, variant, mapping, format, table)."""
+    variant = {
+        "bar": "horizontal" if short.get("horizontal") else "vertical",
+        "pie": "donut" if short.get("donut") else "pie",
+    }
+    mapping: dict[str, Any] = {"measures": [{"name": n} for n in short.get("y", [])]}
+    if "x" in short:
+        mapping["x"] = {"name": short["x"]}
+    if "series" in short:
+        mapping["series"] = {"name": short["series"]}
+    if "pivot" in short:
+        pivot = short["pivot"]
+        mapping = {
+            "x": {"name": pivot["rows"]},
+            "pivotColumn": {"name": pivot["columns"]},
+            "measures": [{"name": pivot["values"]}],
+        }
+    fmt = short.get("format", {})
+    is_money = fmt.get("suffix") == SOM["suffix"] or any(v == SOM for v in fmt.values())
+    format_ = {
+        "decimals": 1 if fmt.get("suffix") == "%" else 0,
+        "compact": bool(fmt.get("compact")),
+        "suffix": SOM["suffix"] if is_money else fmt.get("suffix", ""),
+    }
+    table = [{"field": {"name": n}, "hidden": True} for n in short.get("hidden", [])]
+    for rule in short.get("conditional", []):
+        table.append({"field": {"name": rule["column"]}, "rule": {"operator": "lte", "value": rule["value"]}})
+    return {
+        "version": 1,
+        "variant": variant.get(viz_type, viz_type),
+        "mapping": mapping,
+        "display": {
+            "legend": len(mapping["measures"]) > 1 or "series" in mapping,
+            "legendPosition": "bottom",
+            "percentages": viz_type == "pie",
+        },
+        "format": format_,
+        "table": table,
+    }
+
+
 def ok(resp: Any, what: str) -> Any:
     if resp.status_code >= 400:
         sys.exit(f"XATO ({what}): {resp.status_code} {resp.text}")
@@ -572,9 +615,15 @@ def main() -> None:
     existing = {q["name"]: str(q["id"]) for q in items["questions"]}
 
     ids: dict[str, str] = {}
+    updated = 0
     for q in Q:
+        settings = frontend_settings(q["viz_type"], q["viz_settings"])
         if q["name"] in existing:
+            # Mavjud savol: faqat grafik sozlamasi yangilanadi (eski formatdagilar tuzaladi)
             ids[q["key"]] = existing[q["name"]]
+            body_patch = {"viz_type": q["viz_type"], "viz_settings": settings}
+            ok(c.patch(f"{API}/questions/{ids[q['key']]}", json=body_patch), q["name"])
+            updated += 1
             continue
         body: dict[str, Any] = {
             "name": q["name"],
@@ -582,7 +631,7 @@ def main() -> None:
             "data_source_id": ds_id,
             "collection_id": col_id,
             "viz_type": q["viz_type"],
-            "viz_settings": q["viz_settings"],
+            "viz_settings": settings,
         }
         if "sql" in q:
             body |= {"mode": "sql", "sql": " ".join(q["sql"].split())}
@@ -623,6 +672,8 @@ def main() -> None:
                 ok(c.post(f"{API}/dashboards/{dash['id']}/cards/{card['id']}/results", json={}), d["name"])
         print(f"Dashboard yaratildi: {d['name']} ({len(cards)} karta)")
 
+    if updated:
+        print(f"Grafik sozlamasi yangilandi: {updated} ta savol")
     print(f"\nTayyor: {len(Q)} savol, {len(DASHBOARDS)} dashboard. Kolleksiya: {COLLECTION_NAME}")
 
 
