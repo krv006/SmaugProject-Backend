@@ -53,6 +53,7 @@ Rol, parol o'zgarsa, foydalanuvchi faolsizlantirilsa yoki logout qilsa, uning **
 | 405 | `VALIDATION_ERROR` | metod qo'llab-quvvatlanmaydi |
 | 409 | `CONFLICT` | takroriy email/nom, oxirgi Admin, o'zini o'chirish, fayl allaqachon import qilingan, `execution_id` band, so'rov allaqachon tugagan |
 | 413 | `FILE_TOO_LARGE` | fayl `FILE_MAX_MB` dan katta |
+| 422 | `FILTER_REQUIRED` | majburiy dashboard filtri tanlanmagan (`details.filter_id`) |
 | 422 | `FILE_PARSE_ERROR` | fayl turi qabul qilinmaydi, mazmuni kengaytmaga mos emas, makrosli yoki o'qib bo'lmadi |
 | 422 | `VALIDATION_ERROR` | maydonlar noto'g'ri; `details.errors` ga qarang |
 | 429 | `RATE_LIMITED` | login bloklangan; `Retry-After` header'i soniyalarda |
@@ -429,6 +430,25 @@ Ikki rejim bor: **query builder** (`mode: "builder"`, `query_spec` JSON'i) va **
 
 Sana `YYYY-MM-DD` yoki `YYYY-MM-DDTHH:MM:SS`. `datetime` ustunida vaqtsiz sana butun kunni bildiradi. `last_days: 7` bugun bilan birga 7 kun; `last_months: 12` joriy oy bilan birga 12 ta kalendar oy. Qiymatlar SQL'ga parametr sifatida bog'lanadi.
 
+**SQL teglari** (TZ v2). SQL savolda `{{teg}}` va ixtiyoriy `[[ ... ]]` bloklar ishlatiladi:
+
+```sql
+SELECT region, sum(amount) FROM sales
+WHERE sold_at >= {{boshlanish}}            -- majburiy teg
+  [[AND region IN ({{viloyat}})]]           -- qiymat bo'lmasa blok butunlay tushadi
+GROUP BY region
+```
+
+| Qoida | Izoh |
+|---|---|
+| Teg nomi | `A-Z`, `a-z`, `0-9`, `_`, harf bilan boshlanadi, 40 belgigacha |
+| `[[ ... ]]` | ichidagi teglarning hammasiga qiymat berilsa qoladi, aks holda olib tashlanadi; ichma-ich blok yo'q |
+| Blokdan tashqaridagi teg | majburiy: qiymatsiz bajarishda `400 QUERY_NOT_ALLOWED` (`details.tag`). Saqlashda sinov qiymati bilan tekshiriladi, majburiy teg saqlashga to'sqinlik qilmaydi |
+| Qiymat | matnga qo'shilmaydi, bind parametr bo'ladi. Ro'yxat vergul bilan bir nechta parametrga aylanadi, shuning uchun `IN ({{teg}})` ko'rinishida yozing |
+| Boshqa parametr belgilari | `:nom`, `?` kabi belgilar teg bor SQL'da `400` |
+
+Qiymatlar dashboard filtridan (`filter_mappings` da `"{{teg}}"`) yoki muharrirda `POST /query/run` ning `parameters` maydonidan keladi.
+
 ### POST /query/run
 
 Ruxsat: Analyst+. `mode: "sql"` uchun manbada `sql`, `builder` uchun `query_builder` darajasi.
@@ -438,7 +458,7 @@ Ruxsat: Analyst+. `mode: "sql"` uchun manbada `sql`, `builder` uchun `query_buil
  "execution_id": "uuid", "use_cache": true}
 ```
 
-`builder` rejimida `sql` o'rniga `query_spec`. `execution_id` ixtiyoriy: frontend uni o'zi yaratib yuborsa, javob kelishidan oldin `POST /query/{execution_id}/cancel` bilan to'xtata oladi. Javob `200`: `RunResult`. Xatolar: `400 QUERY_NOT_ALLOWED` / `QUERY_TIMEOUT` / `QUERY_FAILED` (`details.reason`: `timeout`, `cancelled`, `failed`; `details.detail` baza xabari), `403`, `404`, `409` (`execution_id` band), `422` (`query_spec` noto'g'ri).
+`builder` rejimida `sql` o'rniga `query_spec`. `parameters` (ixtiyoriy, faqat SQL): teglarni sinash uchun `{"viloyat": ["Toshkent"], "boshlanish": "2025-01-01"}`, qiymat satr, son, boolean yoki ularning ro'yxati; berilmagan teg bilan `[[ ]]` bloki tushadi. `execution_id` ixtiyoriy: frontend uni o'zi yaratib yuborsa, javob kelishidan oldin `POST /query/{execution_id}/cancel` bilan to'xtata oladi. Javob `200`: `RunResult`. Xatolar: `400 QUERY_NOT_ALLOWED` / `QUERY_TIMEOUT` / `QUERY_FAILED` (`details.reason`: `timeout`, `cancelled`, `failed`; `details.detail` baza xabari), `403`, `404`, `409` (`execution_id` band), `422` (`query_spec` noto'g'ri).
 
 ### POST /query/compile
 
@@ -585,13 +605,24 @@ Dashboard kolleksiyada turadi va ruxsat faqat shu kolleksiyadan olinadi: `view` 
 | `date` | `between`, `last_days`, `last_months`, `this_month`, `this_year` | `["2024-01-01", "2024-12-31"]`, `30`, `null` | `date`, `datetime` |
 | `category` | `eq`, `in` | `"Toshkent"`, `["Toshkent", "Samarqand"]` | `string`, `category`, `id`, `boolean` |
 | `number` | `between`, `gte`, `lte`, `eq` | `[100, 500]`, `100` | `number` |
+| `text` | `contains`, `eq` | `"mebel"` (katta-kichik harfga befarq) | `string`, `category` |
+| `boolean` | `eq` | `true` | `boolean` |
 
 `id`: `a-z`, `0-9`, `_`, `-`, 40 belgigacha, dashboard ichida noyob. Ko'pi bilan 20 ta filtr.
+
+Qo'shimcha maydonlar (TZ v2):
+
+| Maydon | Izoh |
+|---|---|
+| `field_id` | maydonlar katalogidagi maydon (`/semantic-fields`), turi filtr turi bilan bir xil bo'lishi kerak. Jadval ustidagi builder kartalarga maydonning shu jadvaldagi ustuni avtomatik ulanadi |
+| `depends_on` | bog'liq (kaskad) filtr: ota-filtr id'lari, 5 tagacha. Faqat `category` va `text` turlari; o'ziga, noma'lum filtrga yoki aylana bog'lanish `422` |
+| `required` | `true`: qiymat (yoki `default`) bo'lmasa kartalar `422 FILTER_REQUIRED` qaytaradi |
 
 **Filtrni kartaga ulash:** kartaning `filter_mappings` maydoni `{filter_id: ustun nomi}`. Filtr faqat ulangan kartalarga ta'sir qiladi.
 
 - Builder savol: manba jadval ustunlari (agregatsiya va guruhlashdan oldin qo'llanadi). Masalan, "oylar bo'yicha savdo" savolini `sana` filtri `ordered_at` ustuni orqali filtrlaydi.
-- SQL savol: natija ustunlari (savol natijasi kamida bir marta ochilgan bo'lishi kerak, aks holda `422`).
+- SQL savol: natija ustunlari (savol natijasi kamida bir marta ochilgan bo'lishi kerak, aks holda `422`) yoki SQL tegi: `{"viloyat": "{{viloyat}}"}`. Tegga `in`, `eq`, `contains`, `gte`, `lte` amallari qiymati beriladi; `between` va nisbiy sana amallari `422`.
+- Filtrda `field_id` bo'lsa va kartada qo'lda ulanish bo'lmasa, ulanish maydon orqali olinadi. Kartadagi `effective_mappings` amalda qo'llanadigan ulanishlarni ko'rsatadi.
 
 **Filtr holati URL'da:** frontend tanlangan qiymatlarni URL'da saqlaydi va har bir karta so'roviga yuboradi; shuning uchun havola boshqa foydalanuvchida ham bir xil natija beradi.
 
@@ -604,7 +635,7 @@ Dashboard kolleksiyada turadi va ruxsat faqat shu kolleksiyadan olinadi: `view` 
 | `question_id` | faqat `viz` |
 | `text` | faqat `text`, 10 000 belgigacha |
 | `layout` | `{"x": 0–11, "y": 0+, "w": 1–12, "h": 1–100}`, `x + w ≤ 12` (react-grid-layout) |
-| `filter_mappings` | faqat `viz`, `{filter_id: ustun nomi}` |
+| `filter_mappings` | faqat `viz`, `{filter_id: ustun nomi}` yoki `{filter_id: "{{teg}}"}` |
 
 Ko'pi bilan 50 ta karta.
 
@@ -613,11 +644,13 @@ Ko'pi bilan 50 ta karta.
 ```json
 {"id": "uuid", "name": "Savdo paneli", "description": null, "collection_id": "uuid", "refresh_interval": 5,
  "created_by": "uuid", "created_at": "...", "updated_at": "...", "can_edit": true,
- "filters": [{"id": "sana", "name": "Sana", "type": "date", "default": null}],
+ "filters": [{"id": "sana", "name": "Sana", "type": "date", "default": null, "field_id": null,
+              "depends_on": [], "required": false}],
  "cards": [{"id": "uuid", "card_type": "viz", "question_id": "uuid",
             "question": {"id": "uuid", "name": "Oylik savdo", "description": null, "viz_type": "line",
                          "viz_settings": {}, "result_columns": [{"name": "ordered_at", "type": "date"}]},
-            "text": null, "layout": {"x": 0, "y": 0, "w": 6, "h": 4}, "filter_mappings": {"sana": "ordered_at"}}]}
+            "text": null, "layout": {"x": 0, "y": 0, "w": 6, "h": 4}, "filter_mappings": {"sana": "ordered_at"},
+            "effective_mappings": {"sana": "ordered_at", "hudud": "region"}}]}
 ```
 
 `refresh_interval`: avto-yangilanish, daqiqa: `0` (o'chirilgan), `1`, `5`, `15`, `60`. Kartadagi `question` savolning SQL'i va `query_spec`'isiz keladi; savol o'chirilgan bo'lsa `question_id` va `question` `null`.
@@ -651,7 +684,7 @@ Ruxsat: dashboardni ko'ra oladigan (Viewer ham). Har bir karta alohida va parall
  "execution_id": "uuid", "use_cache": true}
 ```
 
-`filters` da berilmagan filtr uchun uning `default` qiymati ishlatiladi, `null` esa filtrni o'chiradi. Javob: `/query/run` natijasi (`RunOut`); `sql` manbaga ruxsati yo'qlarga `null`. Natija savolning `cache_ttl` i bilan keshlanadi, bajarish `query_executions` ga yoziladi; to'xtatish `POST /query/{execution_id}/cancel`. Xatolar: `404` (karta, savol o'chirilgan, manba yo'q), `422` (dashboardda yo'q filtr, filtr turiga mos kelmaydigan operator yoki qiymat), `400 QUERY_TIMEOUT` / `QUERY_FAILED`.
+`filters` da berilmagan filtr uchun uning `default` qiymati ishlatiladi, `null` esa filtrni o'chiradi (`required` filtrni o'chirib bo'lmaydi: `422 FILTER_REQUIRED`). Javob: `/query/run` natijasi (`RunOut`); `sql` manbaga ruxsati yo'qlarga `null`. Natija savolning `cache_ttl` i bilan keshlanadi, bajarish `query_executions` ga yoziladi; to'xtatish `POST /query/{execution_id}/cancel`. Xatolar: `404` (karta, savol o'chirilgan, manba yo'q), `422` (dashboardda yo'q filtr, filtr turiga mos kelmaydigan operator yoki qiymat), `400 QUERY_TIMEOUT` / `QUERY_FAILED`.
 
 ### GET /dashboards/{dashboard_id}/cards/{card_id}/export
 
@@ -660,6 +693,49 @@ Ruxsat: dashboardni ko'ra oladigan. Karta natijasini joriy filtrlar bilan yuklab
 ### GET /dashboards/{dashboard_id}/filters/{filter_id}/values
 
 Ruxsat: dashboardni ko'ra oladigan. Kategoriya filtri dropdown'i uchun: shu filtr ulangan jadval ustunlarining keshlangan qiymatlari birlashmasi, 1000 tagacha. Javob: `{"filter_id": "hudud", "values": ["Samarqand", "Toshkent"]}`; qiymatlar keshlanmagan bo'lsa (1000 dan ko'p, hali skanerlanmagan yoki faqat SQL savollarga ulangan) `values: null`, frontend erkin matn maydonini ko'rsatadi. Xato: `404` (filtr yo'q).
+
+### POST /dashboards/{dashboard_id}/filters/{filter_id}/values
+
+Ruxsat: dashboardni ko'ra oladigan. Bog'liq (kaskad) filtr va qidiruvli dropdown uchun: qiymatlar bazadan `SELECT DISTINCT` bilan olinadi, 5 daqiqa keshlanadi, 1000 tagacha.
+
+```json
+{"filters": {"viloyat": {"op": "in", "value": ["Toshkent"]}}, "q": "chil"}
+```
+
+`filters`: joriy filtr qiymatlari (berilmasa `default`); faqat `depends_on` dagi ota-filtrlar qo'llanadi. `q`: qiymat ichida bor (katta-kichik harfga befarq). Qiymatlar shu filtr ulangan, jadval ustidagi builder kartalarning jadvallaridan yig'iladi; ota-filtr ulanmagan jadval o'tkazib yuboriladi. Bunday karta bo'lmasa, keshlangan qiymatlar qaytadi (`GET` dagidek, `q` bilan filtrlangan). Javob: `{"filter_id": "tuman", "values": ["Chilonzor", ...]}`. Xatolar: `404` (filtr yo'q), `422` (filtr turi `category` yoki `text` emas).
+
+## Maydonlar katalogi (semantic fields)
+
+Maydon bir nechta jadvaldagi ustunlarni bitta mantiqiy nomga birlashtiradi (masalan "Viloyat" = `sales.region`, `branches.region`). Dashboard filtri maydonga ulansa (`field_id`), har bir kartada maydonning o'sha jadvaldagi ustuni ishlatiladi. Keyingi bosqichlarda cross-filter, drill va RLS ham maydonga tayanadi.
+
+```json
+{"id": "uuid", "name": "Viloyat", "type": "category", "description": null,
+ "columns": [{"column_id": "uuid", "column": "region", "semantic_type": "string", "table_id": "uuid",
+              "table": "sales", "schema_name": "public", "data_source_id": "uuid", "is_active": true}],
+ "created_at": "...", "updated_at": "..."}
+```
+
+`type`: `category`, `date`, `number`, `text`, `boolean`. Ulanadigan ustun turlari dashboard filtri jadvalidagidek. `is_active: false`: ustun yoki jadval manbada o'chirilgan. Ustun yoki jadval sinxronizatsiyada butunlay o'chsa, bog'lanish ham o'chadi.
+
+### GET /semantic-fields
+
+Ruxsat: Analyst+. Tashkilot maydonlari, nomi bo'yicha.
+
+### POST /semantic-fields
+
+Ruxsat: Admin. Body: `{"name": "Viloyat", "type": "category", "description": null, "column_ids": ["uuid"]}` (200 tagacha ustun). Javob `201`. Xatolar: `409` (nom band), `422` (ustun topilmadi yoki turi mos emas: `details.column_ids`, `details.allowed`).
+
+### GET /semantic-fields/{field_id}
+
+Ruxsat: Analyst+. Xato: `404`.
+
+### PATCH /semantic-fields/{field_id}
+
+Ruxsat: Admin. Faqat berilgan maydonlar o'zgaradi; `column_ids` berilsa ro'yxat to'liq almashtiriladi. `type` o'zgarsa, ustunlar yangi turga mosligi qayta tekshiriladi. Xatolar: `404`, `409`, `422`.
+
+### DELETE /semantic-fields/{field_id}
+
+Ruxsat: Admin. Javob `204`. Maydon biror dashboard filtrida ishlatilsa `422` (`details.dashboards`).
 
 ## Qidiruv
 
@@ -705,7 +781,7 @@ Ruxsat: Admin. Yozuvlar yangisidan eskisiga qarab keladi.
 | `limit` | 1–200, standart 50 |
 | `offset` | standart 0 |
 
-`action`: `auth.login_success`, `auth.login_failed`, `auth.logout`, `system.setup_completed`, `user.created`, `user.updated`, `user.role_changed`, `user.password_reset`, `user.deactivated`, `group.created`, `group.updated`, `group.deleted`, `group.member_added`, `group.member_removed`, `datasource.created`, `datasource.updated`, `datasource.deleted`, `datasource.permissions_changed`, `datasource.sync_requested`, `file.uploaded`, `file.import_requested`, `file.replaced`, `file.appended`, `file.deleted`, `question.created`, `question.updated`, `question.deleted`, `question.exported`, `collection.created`, `collection.updated`, `collection.deleted`, `collection.permissions_changed`, `dashboard.created`, `dashboard.updated`, `dashboard.deleted`.
+`action`: `semantic_field.created`, `semantic_field.updated`, `semantic_field.deleted`, `auth.login_success`, `auth.login_failed`, `auth.logout`, `system.setup_completed`, `user.created`, `user.updated`, `user.role_changed`, `user.password_reset`, `user.deactivated`, `group.created`, `group.updated`, `group.deleted`, `group.member_added`, `group.member_removed`, `datasource.created`, `datasource.updated`, `datasource.deleted`, `datasource.permissions_changed`, `datasource.sync_requested`, `file.uploaded`, `file.import_requested`, `file.replaced`, `file.appended`, `file.deleted`, `question.created`, `question.updated`, `question.deleted`, `question.exported`, `collection.created`, `collection.updated`, `collection.deleted`, `collection.permissions_changed`, `dashboard.created`, `dashboard.updated`, `dashboard.deleted`.
 
 ```json
 {"items": [{"id": "uuid", "created_at": "2026-12-13T10:00:00Z", "user_id": "uuid", "user_email": "admin@company.uz",

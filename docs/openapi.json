@@ -4193,6 +4193,82 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Dashboard Filter Live Values",
+        "description": "Bog'liq (kaskad) filtr qiymatlari: ota-filtrlar tanlovi va qidiruv bilan, bazadan (5 daqiqa kesh).",
+        "operationId": "dashboard_filter_live_values_api_v1_dashboards__dashboard_id__filters__filter_id__values_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dashboard Id"
+            }
+          },
+          {
+            "name": "filter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Filter Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterValuesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterValuesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/search": {
@@ -4247,6 +4323,284 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/semantic-fields": {
+      "get": {
+        "tags": [
+          "semantic-fields"
+        ],
+        "summary": "List Fields",
+        "description": "Maydonlar katalogi. Analyst ham o'qiydi: dashboard filtrini maydonga ulash uchun.",
+        "operationId": "list_fields_api_v1_semantic_fields_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FieldOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Fields Api V1 Semantic Fields Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "semantic-fields"
+        ],
+        "summary": "Create Field",
+        "operationId": "create_field_api_v1_semantic_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/semantic-fields/{field_id}": {
+      "get": {
+        "tags": [
+          "semantic-fields"
+        ],
+        "summary": "Read Field",
+        "operationId": "read_field_api_v1_semantic_fields__field_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "field_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Field Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "semantic-fields"
+        ],
+        "summary": "Update Field",
+        "operationId": "update_field_api_v1_semantic_fields__field_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "field_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Field Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "So'rov ma'lumotlari noto'g'ri",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "semantic-fields"
+        ],
+        "summary": "Delete Field",
+        "operationId": "delete_field_api_v1_semantic_fields__field_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "field_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Field Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "So'rov ma'lumotlari noto'g'ri",
@@ -4633,7 +4987,16 @@
               "type": "string"
             },
             "type": "object",
-            "title": "Filter Mappings"
+            "title": "Filter Mappings",
+            "description": "Muharrir qo'lda ulagan ustunlar"
+          },
+          "effective_mappings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Effective Mappings",
+            "description": "Amalda qo'llanadigan ulanishlar: qo'lda ulanganlar va maydon orqali avtomatik ulanganlar"
           }
         },
         "type": "object",
@@ -4644,7 +5007,8 @@
           "question",
           "text",
           "layout",
-          "filter_mappings"
+          "filter_mappings",
+          "effective_mappings"
         ],
         "title": "CardOut"
       },
@@ -5319,7 +5683,9 @@
             "enum": [
               "date",
               "category",
-              "number"
+              "number",
+              "text",
+              "boolean"
             ],
             "title": "Type"
           },
@@ -5332,6 +5698,35 @@
                 "type": "null"
               }
             ]
+          },
+          "field_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Id",
+            "description": "Maydonlar katalogidagi maydon: builder kartalarga ustuni avtomatik ulanadi"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,40}$"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Depends On",
+            "description": "Bog'liq (kaskad) filtr: qiymatlar ro'yxati shu filtrlar tanlovi bilan cheklanadi"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "Qiymat (yoki standart qiymat) bo'lmasa kartalar bajarilmaydi",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -6255,6 +6650,7 @@
           "QUERY_FAILED",
           "FILE_TOO_LARGE",
           "FILE_PARSE_ERROR",
+          "FILTER_REQUIRED",
           "INTERNAL_ERROR"
         ],
         "title": "ErrorCode"
@@ -6305,6 +6701,223 @@
           "timeout"
         ],
         "title": "ExecutionStatus"
+      },
+      "FieldColumnOut": {
+        "properties": {
+          "column_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Column Id"
+          },
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "semantic_type": {
+            "$ref": "#/components/schemas/SemanticType"
+          },
+          "table_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Table Id"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table"
+          },
+          "schema_name": {
+            "type": "string",
+            "title": "Schema Name"
+          },
+          "data_source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Data Source Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "description": "false: ustun yoki jadval manbada o'chirilgan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column_id",
+          "column",
+          "semantic_type",
+          "table_id",
+          "table",
+          "schema_name",
+          "data_source_id",
+          "is_active"
+        ],
+        "title": "FieldColumnOut"
+      },
+      "FieldCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "column_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Column Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "FieldCreate"
+      },
+      "FieldOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/FieldColumnOut"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "description",
+          "columns",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FieldOut"
+      },
+      "FieldType": {
+        "type": "string",
+        "enum": [
+          "category",
+          "date",
+          "number",
+          "text",
+          "boolean"
+        ],
+        "title": "FieldType"
+      },
+      "FieldUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "column_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FieldUpdate",
+        "description": "Faqat berilgan maydonlar o'zgaradi. column_ids berilsa, ro'yxat to'liq almashtiriladi."
       },
       "FileOut": {
         "properties": {
@@ -6524,6 +7137,44 @@
           "values"
         ],
         "title": "FilterValuesOut"
+      },
+      "FilterValuesRequest": {
+        "properties": {
+          "filters": {
+            "patternProperties": {
+              "^[a-z0-9_-]{1,40}$": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FilterValue"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Filters",
+            "description": "Joriy filtr qiymatlari: depends_on dagi ota-filtrlar shu yerdan olinadi"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q",
+            "description": "Qidiruv: qiymat ichida bor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FilterValuesRequest"
       },
       "GroupBy": {
         "properties": {
@@ -8042,6 +8693,47 @@
             "type": "string",
             "format": "uuid",
             "title": "Data Source Id"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Parameters",
+            "description": "SQL'dagi {{teg}} qiymatlari (muharrirda sinash uchun). Berilmagan teg bilan [[ ]] bloki tushadi"
           },
           "execution_id": {
             "anyOf": [
