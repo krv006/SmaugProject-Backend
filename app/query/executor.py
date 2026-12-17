@@ -16,7 +16,7 @@ from typing import Any
 
 import duckdb
 from sqlalchemy import Engine, event
-from sqlalchemy.sql import Select
+from sqlalchemy.sql import Select, TextClause
 
 from app.core.config import settings
 from app.core.values import to_jsonable
@@ -150,13 +150,13 @@ def _interrupter(engine: Engine, conn: Any, cursors: list[Any]) -> Callable[[], 
 
 def run_on_engine(
     engine: Engine,
-    statement: str | Select,
+    statement: str | Select | TextClause,
     *,
     execution_id: uuid.UUID,
     timeout: int,
     max_rows: int,
 ) -> Rows:
-    """statement: tekshirilgan SQL matni yoki query builder Select'i."""
+    """statement: tekshirilgan SQL matni, query builder Select'i yoki teglari bind parametr bo'lgan SQL."""
     with _Watchdog(execution_id, timeout) as watch:
         try:
             with engine.connect() as conn:

@@ -26,8 +26,17 @@ class QueryBody(BaseModel):
         return self
 
 
+TagScalar = str | int | float | bool
+TagValue = TagScalar | list[TagScalar]
+
+
 class RunRequest(QueryBody):
     data_source_id: uuid.UUID
+    parameters: dict[str, TagValue] = Field(
+        default_factory=dict,
+        max_length=50,
+        description="SQL'dagi {{teg}} qiymatlari (muharrirda sinash uchun). Berilmagan teg bilan [[ ]] bloki tushadi",
+    )
     execution_id: uuid.UUID | None = Field(
         None, description="Frontend yaratadi: javob kelmasidan oldin so'rovni to'xtatish uchun"
     )

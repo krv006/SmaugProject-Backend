@@ -29,7 +29,7 @@ from app.datasources.models import DataSource, DbTable, SemanticType
 from app.datasources.service import get_table
 from app.files import storage
 from app.files.models import FileStatus, UploadedFile
-from app.query import executor
+from app.query import executor, rls, template
 from app.query.compiler import OutputColumn, compile_spec, invalid, suggest_viz
 from app.query.models import ExecutionStatus, QueryExecution, QueryMode
 from app.query.schemas import ResultColumn, RunOut
@@ -62,7 +62,7 @@ class Prepared:
     mode: QueryMode
     source: DataSource
     sql: str  # bajariladigan so'rov matni (ko'rsatish, log va kesh kaliti uchun)
-    statement: str | Select | None = None  # SQL manbasi uchun
+    statement: str | Select | sa.TextClause | None = None  # SQL manbasi uchun
     duck_sql: str = ""  # fayllar manbasi uchun
     params: list[Any] = field(default_factory=list)
     files: dict[str, Path] = field(default_factory=dict)
@@ -118,10 +118,27 @@ def _file_refs(refs: list[tuple[str, str]]) -> set[str]:
 # ---------------------------------------------------------------- SQL muharriri
 
 
-def prepare_sql(db: Session, ds: DataSource, sql: str) -> Prepared:
-    validated = validate_sql(sql, ds.engine)
-    rendered = validated.render(limit=max_rows(ds) + 1)
-    prepared = Prepared(mode=QueryMode.SQL, source=ds, sql=rendered, statement=rendered, duck_sql=rendered)
+def _duck_compile(clause: sa.TextClause) -> tuple[str, list[Any]]:
+    compiled = clause.compile(
+        dialect=postgresql.dialect(paramstyle="numeric_dollar"), compile_kwargs={"render_postcompile": True}
+    )
+    return str(compiled), [compiled.params[name] for name in compiled.positiontup or []]
+
+
+def prepare_sql(db: Session, ds: DataSource, sql: str, values: dict[str, Any] | None = None) -> Prepared:
+    """values: {{teg}} qiymatlari (dashboard filtrlari yoki muharrirdagi sinov qiymatlari)."""
+    limit = max_rows(ds) + 1
+    if template.has_template(sql):
+        tagged = template.render(sql, ds.engine, values)
+        validated = tagged.query
+        clause = tagged.text(limit=limit)
+        prepared = Prepared(mode=QueryMode.SQL, source=ds, sql=tagged.display(limit=limit), statement=clause)
+        if ds.is_files:
+            prepared.duck_sql, prepared.params = _duck_compile(clause)
+    else:
+        validated = validate_sql(sql, ds.engine)
+        rendered = validated.render(limit=limit)
+        prepared = Prepared(mode=QueryMode.SQL, source=ds, sql=rendered, statement=rendered, duck_sql=rendered)
     if ds.is_files:
         _attach_files(db, prepared, _file_refs(validated.table_refs()))
     return prepared
@@ -141,7 +158,7 @@ def _flavor(ds: DataSource) -> str:
 
 
 def _table_source(
-    db: Session, ds: DataSource, table_id: uuid.UUID, refs: set[str]
+    db: Session, user: User, ds: DataSource, table_id: uuid.UUID, refs: set[str]
 ) -> tuple[FromClause, dict[str, SemanticType]]:
     table, owner = get_table(db, ds.org_id, table_id)
     if owner.id != ds.id or not table.is_active:
@@ -149,7 +166,12 @@ def _table_source(
     columns = {c.name: c.semantic_type for c in sorted(table.columns, key=lambda c: c.position) if c.is_active}
     if ds.is_files:
         refs.add(table.name.lower())
-    return sa.table(table.name, *[sa.column(n) for n in columns], schema=table.schema), columns
+    source: FromClause = sa.table(table.name, *[sa.column(n) for n in columns], schema=table.schema)
+    # RLS eng oxirgi qatlam: jadvalning o'zi foydalanuvchiga ruxsat etilgan qatorlar bilan almashtiriladi
+    clauses = rls.table_clauses(db, user, table, source)
+    if clauses:
+        source = sa.select(source).where(*clauses).subquery(table.name)
+    return source, columns
 
 
 def _question_source(
@@ -161,6 +183,7 @@ def _question_source(
     *,
     check_view: bool,
     seen: tuple[uuid.UUID, ...],
+    values: dict[str, Any] | None = None,
 ) -> tuple[FromClause, dict[str, SemanticType]]:
     question = db.get(Question, question_id)
     if question is None or question.org_id != ds.org_id or (check_view and not can_view(db, user, question)):
@@ -182,11 +205,17 @@ def _question_source(
     if not question.result_columns:
         raise invalid("Manba savol hali bajarilmagan: avval uning natijasini bir marta oching")
     columns = {c["name"]: SemanticType(c["type"]) for c in question.result_columns}
-    validated = validate_sql(question.sql_text or "", ds.engine)
+    sql = question.sql_text or ""
+    if template.has_template(sql):
+        tagged = template.render(sql, ds.engine, values)
+        validated = tagged.query
+        inner = tagged.subquery_text()
+    else:
+        validated = validate_sql(sql, ds.engine)
+        # "\:" - matndagi ikki nuqta parametr deb o'qilmasin
+        inner = sa.text("\n" + validated.render_subquery().replace(":", r"\:") + "\n")
     if ds.is_files:
         refs |= _file_refs(validated.table_refs())
-    # "\:" - matndagi ikki nuqta parametr deb o'qilmasin
-    inner = sa.text("\n" + validated.render_subquery().replace(":", r"\:") + "\n")
     return inner.columns(*[sa.column(n) for n in columns]).subquery("q"), columns
 
 
@@ -200,22 +229,32 @@ def _compile(
     limit: int | None,
     check_view: bool,
     seen: tuple[uuid.UUID, ...] = (),
+    values: dict[str, Any] | None = None,
 ) -> tuple[Select, list[OutputColumn]]:
     if spec.source.table_id:
-        source, columns = _table_source(db, ds, spec.source.table_id, refs)
+        source, columns = _table_source(db, user, ds, spec.source.table_id, refs)
     else:
         assert spec.source.question_id is not None
         source, columns = _question_source(
-            db, user, ds, spec.source.question_id, refs, check_view=check_view, seen=seen
+            db, user, ds, spec.source.question_id, refs, check_view=check_view, seen=seen, values=values
         )
     return compile_spec(spec, source, columns, flavor=_flavor(ds), limit=limit, today=_today())
 
 
-def prepare_builder(db: Session, user: User, ds: DataSource, spec: QuerySpec, *, check_view: bool = True) -> Prepared:
+def prepare_builder(
+    db: Session,
+    user: User,
+    ds: DataSource,
+    spec: QuerySpec,
+    *,
+    check_view: bool = True,
+    values: dict[str, Any] | None = None,
+) -> Prepared:
+    """values: manba SQL savolning {{teg}} qiymatlari (faqat birinchi daraja)."""
     cap = max_rows(ds)
     limit = spec.limit if spec.limit and spec.limit <= cap else cap + 1
     refs: set[str] = set()
-    query, output = _compile(db, user, ds, spec, refs, limit=limit, check_view=check_view)
+    query, output = _compile(db, user, ds, spec, refs, limit=limit, check_view=check_view, values=values)
     flavor = _flavor(ds)
     display = str(
         query.compile(dialect=_DISPLAY_DIALECTS[flavor](paramstyle="named"), compile_kwargs={"literal_binds": True})
@@ -260,6 +299,24 @@ def _execute(prepared: Prepared, execution_id: uuid.UUID) -> executor.Rows:
     return executor.run_on_engine(
         engine, prepared.statement, execution_id=execution_id, timeout=_timeout(ds), max_rows=max_rows(ds)
     )
+
+
+def fetch(prepared: Prepared, *, ttl: int) -> executor.Rows:
+    """Ichki yordamchi so'rov (masalan, filtr qiymatlari): kesh bilan, tarixga yozilmaydi."""
+    key = _cache_key(prepared)
+    hit = store.get(key) if ttl > 0 else None
+    if hit is not None:
+        return executor.Rows(**json.loads(hit))
+    try:
+        rows = _execute(prepared, uuid.uuid4())
+    except executor.QueryExecutionError as exc:
+        code = ErrorCode.QUERY_TIMEOUT if exc.reason == "timeout" else ErrorCode.QUERY_FAILED
+        raise AppError(code, exc.message, details={"reason": exc.reason}) from exc
+    if ttl > 0:
+        payload = json.dumps(asdict(rows)).encode()
+        if len(payload) <= _CACHE_MAX_BYTES:
+            store.set(key, payload, ttl)
+    return rows
 
 
 def _result(

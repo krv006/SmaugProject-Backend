@@ -10,7 +10,7 @@ from app.query.schemas import ResultColumn
 from app.query.spec import FilterOp
 from app.questions.models import VizType
 
-FilterType = Literal["date", "category", "number"]
+FilterType = Literal["date", "category", "number", "text", "boolean"]
 RefreshInterval = Literal[0, 1, 5, 15, 60]
 FilterId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,40}$")]
 ColumnName = Annotated[str, StringConstraints(min_length=1, max_length=255)]
@@ -20,7 +20,12 @@ FILTER_OPS: dict[str, set[FilterOp]] = {
     "date": {FilterOp.BETWEEN, FilterOp.LAST_DAYS, FilterOp.LAST_MONTHS, FilterOp.THIS_MONTH, FilterOp.THIS_YEAR},
     "category": {FilterOp.EQ, FilterOp.IN},
     "number": {FilterOp.BETWEEN, FilterOp.GTE, FilterOp.LTE, FilterOp.EQ},
+    "text": {FilterOp.CONTAINS, FilterOp.EQ},
+    "boolean": {FilterOp.EQ},
 }
+# Bog'liq filtr faqat ro'yxatli filtr bo'ladi va faqat ro'yxatli filtrlarga bog'lanadi
+CASCADE_TYPES = {"category", "text"}
+MAX_DEPENDS_ON = 5
 MAX_TEXT = 10_000
 MAX_CARDS = 50
 MAX_FILTERS = 20
@@ -55,6 +60,15 @@ class DashboardFilter(_Strict):
     name: str = Field(min_length=1, max_length=100)
     type: FilterType
     default: FilterValue | None = None
+    field_id: uuid.UUID | None = Field(
+        None, description="Maydonlar katalogidagi maydon: builder kartalarga ustuni avtomatik ulanadi"
+    )
+    depends_on: list[FilterId] = Field(
+        default_factory=list,
+        max_length=MAX_DEPENDS_ON,
+        description="Bog'liq (kaskad) filtr: qiymatlar ro'yxati shu filtrlar tanlovi bilan cheklanadi",
+    )
+    required: bool = Field(False, description="Qiymat (yoki standart qiymat) bo'lmasa kartalar bajarilmaydi")
 
     @model_validator(mode="after")
     def _default_op(self) -> "DashboardFilter":
@@ -100,7 +114,33 @@ def _unique_filters(filters: list[DashboardFilter]) -> list[DashboardFilter]:
     ids = [f.id for f in filters]
     if len(set(ids)) != len(ids):
         raise ValueError("Filtr id'lari takrorlanmasligi kerak")
+    by_id = {f.id: f for f in filters}
+    for item in filters:
+        for parent in item.depends_on:
+            if parent == item.id or parent not in by_id:
+                raise ValueError(f"'{item.id}' filtri noma'lum filtrga bog'langan: {parent}")
+            if item.type not in CASCADE_TYPES or by_id[parent].type not in CASCADE_TYPES:
+                raise ValueError("Bog'liq filtrlar faqat category va text turida bo'ladi")
+    _check_cycles(by_id)
     return filters
+
+
+def _check_cycles(by_id: dict[str, DashboardFilter]) -> None:
+    """Aylana bog'lanish (A -> B -> A) rad etiladi."""
+    state: dict[str, int] = {}  # 1: tekshirilmoqda, 2: tayyor
+
+    def visit(node: str) -> None:
+        if state.get(node) == 2:
+            return
+        if state.get(node) == 1:
+            raise ValueError(f"Filtrlar aylana bog'langan: {node}")
+        state[node] = 1
+        for parent in by_id[node].depends_on:
+            visit(parent)
+        state[node] = 2
+
+    for node in by_id:
+        visit(node)
 
 
 def _unique_cards(cards: list[CardIn]) -> list[CardIn]:
@@ -168,7 +208,10 @@ class CardOut(BaseModel):
     question: CardQuestion | None = Field(description="null: text karta yoki savol o'chirilgan")
     text: str | None
     layout: dict[str, int]
-    filter_mappings: dict[str, str]
+    filter_mappings: dict[str, str] = Field(description="Muharrir qo'lda ulagan ustunlar")
+    effective_mappings: dict[str, str] = Field(
+        description="Amalda qo'llanadigan ulanishlar: qo'lda ulanganlar va maydon orqali avtomatik ulanganlar"
+    )
 
 
 class DashboardSummary(BaseModel):
@@ -196,6 +239,15 @@ class CardResultsRequest(_Strict):
     )
     execution_id: uuid.UUID | None = None
     use_cache: bool = True
+
+
+class FilterValuesRequest(_Strict):
+    filters: dict[FilterId, FilterValue | None] = Field(
+        default_factory=dict,
+        max_length=MAX_FILTERS,
+        description="Joriy filtr qiymatlari: depends_on dagi ota-filtrlar shu yerdan olinadi",
+    )
+    q: str | None = Field(None, max_length=200, description="Qidiruv: qiymat ichida bor")
 
 
 class FilterValuesOut(BaseModel):

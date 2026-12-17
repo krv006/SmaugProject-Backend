@@ -12,6 +12,7 @@ from app.dashboards.models import DashboardCard
 from app.datasources.models import DataSource
 from app.datasources.service import get_source, require_access
 from app.query import service as query_service
+from app.query import template
 from app.query.models import QueryMode
 from app.query.schemas import RunOut
 from app.query.spec import QuerySpec
@@ -67,7 +68,8 @@ def _set_query(
     """So'rovni tekshirib yozadi: manba ruxsati, SQL validatsiyasi yoki kompilyatsiya."""
     require_access(db, user, ds, required_level(mode))
     if mode == QueryMode.SQL:
-        query_service.prepare_sql(db, ds, sql or "")
+        # Teglar sinov qiymati bilan tekshiriladi: majburiy teg saqlashga to'sqinlik qilmaydi
+        query_service.prepare_sql(db, ds, sql or "", template.sample_values(sql or ""))
         question.sql_text, question.query_spec, question.result_columns = sql, None, []
     else:
         assert spec is not None

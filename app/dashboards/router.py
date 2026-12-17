@@ -22,14 +22,17 @@ from app.dashboards.schemas import (
     DashboardUpdate,
     FilterValue,
     FilterValuesOut,
+    FilterValuesRequest,
 )
 from app.dashboards.service import (
     can_edit,
     card_conditions,
+    card_mapping,
     filter_values,
     filters_of,
     get_card,
     get_dashboard,
+    live_filter_values,
     validate_cards,
 )
 from app.query import service as query_service
@@ -60,7 +63,7 @@ def _summary(dashboard: Dashboard, access: CollectionAccess) -> DashboardSummary
     )
 
 
-def _card_out(db: DbSession, card: DashboardCard) -> CardOut:
+def _card_out(db: DbSession, card: DashboardCard, dashboard: Dashboard) -> CardOut:
     question = db.get(Question, card.question_id) if card.question_id else None
     return CardOut(
         id=card.id,
@@ -79,6 +82,7 @@ def _card_out(db: DbSession, card: DashboardCard) -> CardOut:
         text=card.text,
         layout=card.layout,
         filter_mappings=card.filter_mappings,
+        effective_mappings=card_mapping(db, card, filters_of(dashboard), question),
     )
 
 
@@ -86,7 +90,7 @@ def _out(db: DbSession, dashboard: Dashboard, access: CollectionAccess) -> Dashb
     return DashboardOut(
         **_summary(dashboard, access).model_dump(),
         filters=filters_of(dashboard),
-        cards=[_card_out(db, c) for c in dashboard.cards],
+        cards=[_card_out(db, c, dashboard) for c in dashboard.cards],
     )
 
 
@@ -258,8 +262,8 @@ def _run_card(
     use_cache: bool = True,
 ) -> tuple[Question, RunOut]:
     question = _card_question(db, card)
-    conditions = card_conditions(dashboard, card, values)
-    prepared = prepare_question(db, user, question, conditions)
+    applied = card_conditions(db, dashboard, card, question, values)
+    prepared = prepare_question(db, user, question, applied.conditions, applied.tags)
     result = query_service.run(
         db,
         user,
@@ -319,3 +323,14 @@ def dashboard_filter_values(
     access = CollectionAccess(db, user)
     dashboard = get_dashboard(db, user, dashboard_id, access)
     return FilterValuesOut(filter_id=filter_id, values=filter_values(db, dashboard, filter_id))
+
+
+@router.post("/{dashboard_id}/filters/{filter_id}/values", response_model=FilterValuesOut)
+def dashboard_filter_live_values(
+    dashboard_id: uuid.UUID, filter_id: str, body: FilterValuesRequest, user: CurrentUser, db: DbSession
+) -> FilterValuesOut:
+    """Bog'liq (kaskad) filtr qiymatlari: ota-filtrlar tanlovi va qidiruv bilan, bazadan (5 daqiqa kesh)."""
+    access = CollectionAccess(db, user)
+    dashboard = get_dashboard(db, user, dashboard_id, access)
+    values = live_filter_values(db, user, dashboard, filter_id, body.filters, body.q)
+    return FilterValuesOut(filter_id=filter_id, values=values)

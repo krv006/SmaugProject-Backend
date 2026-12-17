@@ -44,6 +44,9 @@ class AuditAction(StrEnum):
     DASHBOARD_CREATED = "dashboard.created"
     DASHBOARD_UPDATED = "dashboard.updated"
     DASHBOARD_DELETED = "dashboard.deleted"
+    SEMANTIC_FIELD_CREATED = "semantic_field.created"
+    SEMANTIC_FIELD_UPDATED = "semantic_field.updated"
+    SEMANTIC_FIELD_DELETED = "semantic_field.deleted"
 
 
 def client_ip(request: Request | None) -> str | None:

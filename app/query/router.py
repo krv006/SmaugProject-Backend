@@ -24,7 +24,7 @@ def run_query(body: RunRequest, user: AnalystUser, db: DbSession) -> RunOut:
     ds = get_source(db, user.org_id, body.data_source_id)
     require_access(db, user, ds, required_level(body.mode))
     if body.mode == QueryMode.SQL:
-        prepared = service.prepare_sql(db, ds, body.sql or "")
+        prepared = service.prepare_sql(db, ds, body.sql or "", body.parameters)
     else:
         assert body.query_spec is not None
         prepared = service.prepare_builder(db, user, ds, body.query_spec)

@@ -9,6 +9,7 @@ from app.core.errors import ErrorResponse, register_error_handlers
 from app.core.logs import log_requests, setup_logging
 from app.dashboards.router import router as dashboards_router
 from app.datasources.router import router as datasources_router
+from app.fields.router import router as fields_router
 from app.files.router import router as files_router
 from app.health.router import router as health_router
 from app.jobs.router import router as jobs_router
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(collections_router, prefix=settings.API_PREFIX)
     app.include_router(dashboards_router, prefix=settings.API_PREFIX)
     app.include_router(search_router, prefix=settings.API_PREFIX)
+    app.include_router(fields_router, prefix=settings.API_PREFIX)
     return app
 
 
