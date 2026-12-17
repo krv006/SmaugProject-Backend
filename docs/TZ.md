@@ -2,7 +2,7 @@
 
 > **Sana:** 2026-12-13 · **Muallif:** Kamron Rustamov · **Asl hujjat:** [claude.ai artifact](https://claude.ai/artifact/4ZBdatwbmqGBik33u9yhgG)
 
-[← Mundarija](README.md) · Bu fayl TZ'ning to'liq, bitta faylli nusxasi. Bo'limlarga ajratilgan variant: [README.md](README.md)
+[← Mundarija](README.md) · Bu fayl TZ'ning to'liq, bitta faylli nusxasi. Bo'limlarga ajratilgan variant: [README.md](README.md) · Davomi (2-qism): [TZ-v2.md](TZ-v2.md)
 
 ---
 

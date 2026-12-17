@@ -11,6 +11,8 @@ Mahsulot web ilova bo'ladi (**FastAPI + React + TypeScript**) va mijoz serverida
 ## Mundarija
 
 > 📄 To'liq TZ bitta faylda: **[TZ.md](TZ.md)**
+>
+> 📄 **2-qism (v2):** interaktiv dashboard — cross-filter, drill-down, drillthrough, RLS va Oracle: **[TZ-v2.md](TZ-v2.md)**
 
 | № | Bo'lim | Qisqacha |
 |---|---|---|
